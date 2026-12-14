@@ -16,7 +16,7 @@ KEEP='["UserPoolId","ClientId","ClientName","RefreshTokenValidity","AccessTokenV
 NEW=$(echo "$CUR" | jq --argjson add "$ADD" --argjson keep "$KEEP" '
   .CallbackURLs = ((.CallbackURLs // []) + $add | unique)
   | .LogoutURLs = ((.LogoutURLs // []) + $add | unique)
-  | with_entries(select(.key as $k | $keep | index($k))))')
+  | with_entries(select(.key as $k | $keep | index($k)))')
 aws cognito-idp update-user-pool-client --region "$REGION" --cli-input-json "$NEW" > /dev/null
 aws cognito-idp describe-user-pool-client --region "$REGION" --user-pool-id "$POOL" --client-id "$CLIENT" \
   --query 'UserPoolClient.[CallbackURLs, LogoutURLs]' --output json
