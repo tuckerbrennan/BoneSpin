@@ -2,13 +2,14 @@
 // that add up. Also checks Hard bots outscore Easy ones. node --test test/
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame, roll, setHeld, fill, totals, standings, seededRandom } from "../public/engine.js";
+import { createGame, roll, setHeld, fill, call, totals, standings, seededRandom, resolveMode } from "../public/engine.js";
 import { classic } from "../public/modes/classic.js";
 import { PLAYABLE } from "../public/modes/index.js";
 import { botStep } from "../public/bot.js";
 
-function playGame(skills, seed, settings = {}, mode = classic) {
+function playGame(skills, seed, settings = {}, base = classic) {
   const rand = seededRandom(seed);
+  const mode = resolveMode(base, settings);
   const g = createGame({
     mode, settings, rand,
     players: skills.map((s, i) => ({ id: "p" + i, name: "P" + i, bot: { skill: s } })),
@@ -19,13 +20,18 @@ function playGame(skills, seed, settings = {}, mode = classic) {
     const p = g.players[g.turn];
     const step = botStep(g, mode, p.bot.skill, rand);
     if (step.type === "roll") {
-      if (g.rollsUsed > 0) step.keep.forEach((k, i) => assert.ok(setHeld(g, mode, i, k).ok));
-      assert.ok(roll(g, mode).ok);
+      if (g.rollsUsed > 0) step.keep.forEach((k, i) => { const r = setHeld(g, mode, i, k); assert.ok(r.ok, r.error); });
+      const r = roll(g, mode);
+      assert.ok(r.ok, r.error);
+    } else if (step.type === "call") {
+      const r = call(g, mode, step.cell);
+      assert.ok(r.ok, r.error);
     } else {
       const res = fill(g, mode, step.box);
       assert.ok(res.ok, res.error);
     }
   }
+  g.mode = mode;
   return g;
 }
 
@@ -66,23 +72,24 @@ test("Hard bots average well above Easy bots", () => {
 for (const mode of PLAYABLE.filter((m) => m.id !== "classic")) {
   test(`${mode.id}: bot games end with full cards; Hard beats Easy`, () => {
     const skills = ["easy", "normal", "hard"];
-    const heavy = mode.dice > 5 || (mode.columns && mode.columns.length > 2);   // slower bots
-    const games = heavy ? 4 : 10;
+    const heavy = mode.dice > 5 || mode.ordered || (mode.columns && mode.columns.length > 2);   // slower bots
+    const huge = mode.boxes.length * (mode.columns ? mode.columns.length : 1) >= 50;            // Yamb: 52 turns
+    const games = huge ? 2 : heavy ? 4 : 10;
     for (let i = 0; i < games; i++) {
       const n = 1 + (i % 3);
       const settings = Object.fromEntries((mode.settings || []).map((s) => [s.id, s.options[i % s.options.length][0]]));
       const g = playGame(Array.from({ length: n }, (_, j) => skills[(i + j) % 3]), 7000 + i, settings, mode);
       for (const p of g.players) {
         if (g.winner === null) assert.ok(g.cells.every((c) => Number.isInteger(p.card[c.id]) && p.card[c.id] >= 0), "full card");
-        const t = totals(p, mode, g.cells);
+        const t = totals(p, g.mode, g.cells);
         assert.equal(t.total, t.columns.reduce((a, c) => a + c.total * c.mult, 0));
       }
-      assert.equal(standings(g, mode)[0].place, 1);
+      assert.equal(standings(g, g.mode)[0].place, 1);
     }
     const avg = (skill) => {
       let s = 0;
-      const runs = heavy ? 5 : 12;
-      for (let i = 0; i < runs; i++) { const g = playGame([skill], 9000 + i, {}, mode); s += totals(g.players[0], mode, g.cells).total; }
+      const runs = huge ? 3 : heavy ? 5 : 12;
+      for (let i = 0; i < runs; i++) { const g = playGame([skill], 9000 + i, {}, mode); s += totals(g.players[0], g.mode, g.cells).total; }
       return s / runs;
     };
     const hard = avg("hard"), easy = avg("easy");
