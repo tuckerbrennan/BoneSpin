@@ -1,0 +1,100 @@
+// Runs a BoneSpin game in the browser: you plus 0 to 5 bots.
+// subscribe(cb) gets (game, event) after every change.
+import { createGame, roll, setHeld, fill, fairRandom } from "./engine.js";
+import { botStep } from "./bot.js";
+
+const BOT_NAMES = ["Ada", "Bix", "Cleo", "Dot", "Ezra", "Fig", "Gus", "Hana", "Ivo", "Juno"];
+
+export class LocalGame {
+  constructor({ mode, name = "You", opponents = 1, skill = "normal", fast = false, settings = {} }) {
+    this.mode = mode;
+    this.fast = fast;
+    const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
+    const players = [{ id: "you", name }].concat(Array.from({ length: opponents }, (_, i) =>
+      ({ id: "bot" + i, name: names[i], bot: { skill } })));
+    this.g = createGame({ mode, players, settings, rand: fairRandom() });
+    this.subs = [];
+    this.alive = true;
+    this.botRunning = false;
+    queueMicrotask(() => this.afterChange({ type: "start" }));
+  }
+
+  subscribe(cb) { this.subs.push(cb); }
+  emit(event) { for (const cb of this.subs) cb(this.g, event); }
+  isMyTurn() { return this.g.status === "playing" && !this.g.players[this.g.turn].bot; }
+
+  // ----- Your actions -----
+  roll() {
+    if (!this.isMyTurn()) return { ok: false };
+    const rolled = this.g.held.map((h) => !h || this.g.rollsLeft === this.mode.rolls);
+    const res = roll(this.g, this.mode);
+    if (res.ok) this.emit({ type: "roll", rolled });
+    return res;
+  }
+  toggle(i) {
+    if (!this.isMyTurn()) return { ok: false };
+    const res = setHeld(this.g, this.mode, i);
+    if (res.ok) this.emit({ type: "hold" });
+    return res;
+  }
+  fill(box) {
+    if (!this.isMyTurn()) return { ok: false };
+    const player = this.g.turn;
+    const res = fill(this.g, this.mode, box);
+    if (res.ok) this.afterChange({ type: "fill", player, box, score: res.score, extra: res.extra });
+    return res;
+  }
+
+  afterChange(event) {
+    this.emit(event);
+    if (this.g.status === "playing" && this.g.players[this.g.turn].bot && !this.botRunning) this.runBots();
+  }
+
+  // ----- Bots, at a human pace -----
+  wait(lo, hi) {
+    const ms = this.fast ? 120 : lo + Math.random() * (hi - lo);
+    return new Promise((r) => setTimeout(r, ms));
+  }
+
+  async runBots() {
+    this.botRunning = true;
+    const g = this.g, mode = this.mode;
+    try {
+      while (this.alive && g.status === "playing" && g.players[g.turn].bot) {
+        const p = g.players[g.turn];
+        const step = botStep(g, mode, p.bot.skill);
+        if (step.type === "roll") {
+          const first = g.rollsLeft === mode.rolls;
+          await this.wait(first ? 600 : 1000, first ? 1200 : 3000);   // looking at the dice
+          if (!first) {
+            for (let i = 0; i < mode.dice; i++) {
+              if (!this.alive) return;
+              if (g.held[i] === step.keep[i]) continue;
+              setHeld(g, mode, i, step.keep[i]);
+              this.emit({ type: "hold" });
+              await this.wait(280, 650);                             // one tap at a time
+            }
+            await this.wait(200, 450);
+          }
+          if (!this.alive) return;
+          const rolled = g.held.map((h) => !h || first);
+          roll(g, mode);
+          this.emit({ type: "roll", rolled });
+        } else {
+          // Longer when the choice is close.
+          await this.wait(700, 1500);
+          if (step.gap < 4) await this.wait(800, 2000);
+          if (!this.alive) return;
+          const player = g.turn;
+          const res = fill(g, mode, step.box);
+          this.emit({ type: "fill", player, box: step.box, score: res.score, extra: res.extra });
+          await this.wait(500, 900);                                  // let you see what they scored
+        }
+      }
+    } finally {
+      this.botRunning = false;
+    }
+  }
+
+  destroy() { this.alive = false; this.subs = []; }
+}

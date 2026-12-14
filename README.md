@@ -1,1 +1,42 @@
 # BoneSpin
+
+BoneSpin is BapStack's five-dice roll-and-score game, with 20 game modes chosen from one dropdown. Classic is the default.
+
+Status: step 1 is built: the rules engine, Classic, bots (Easy, Normal, Hard) and the table, for solo play or against up to 5 bots. The other 19 modes show as "coming soon". Not deployed yet. The design, with every mode's rules and the build order, is in [docs/design.md](docs/design.md).
+
+## Run it
+
+The site is the `public/` folder, plain HTML, CSS and JavaScript with no build step. Serve it with any static server, for example:
+
+```bash
+npm start
+```
+
+That serves http://localhost:8790. Opening `index.html` straight from disk won't work, because browsers don't load JavaScript modules from `file://`.
+
+## Test it
+
+```bash
+npm test
+```
+
+Runs the rules checks for every Classic box, the wild five-alike rule and the turn flow, then 300 full bot-only games with 1 to 6 players that must all end with every box filled and totals that add up. It also checks that Hard bots average well above Easy ones (Hard averages about 249 in solo play). Needs Node 20 or later.
+
+## Layout
+
+| File | What it does |
+| --- | --- |
+| `public/engine.js` | Rules engine: dice, rolls, keeping, scoring, the wild five-alike rule, turns, totals, standings. No DOM, so a future game server can share it. |
+| `public/modes/classic.js` | Classic as data: boxes, bonuses, settings and the How to play text. New modes go next to it. |
+| `public/modes/index.js` | The 20 modes in dropdown order; modes without data show as "coming soon". |
+| `public/bot.js` | Bots. Hard looks ahead over the rolls left to pick which dice to keep; Normal adds noise; Easy chases its most common number. |
+| `public/local.js` | Runs a game in the browser, with bots at a human pace (or fast). |
+| `public/main.js`, `index.html`, `style.css` | Start menu, dice tray, scorecard and panels. |
+| `test/` | Rules tests and the bot-game simulation. |
+
+Keys: Space or R rolls, 1 to 5 keep or release a die.
+
+## Rules for this repo
+
+- Never use the Yahtzee, Yatzy, Kismet or any other Hasbro or Winning Moves name, logo or rule text in the game. Use our own mode names and our own wording.
+- Plain HTML, CSS and JavaScript with no build step, like the other BapStack games.
