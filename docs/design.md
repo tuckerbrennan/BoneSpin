@@ -298,7 +298,9 @@ Every mode gets tests: score checks for each box, and a few hundred full bot-onl
 - **Look:** ivory dice with dark pips on the site's dark purple theme; colored pips for Colors and Rainbow, pictures for Little Spin. A short shake when rolling, turned off for reduced motion. Works at 390 px and 1280 px wide.
 - **Bots:** Hard bots choose which dice to keep by working out the expected value of each choice over the remaining rolls (about 250 dice states, fast enough in the browser for 5 or 6 dice); Normal adds some noise; Easy chases the most common number. Modes with calls, spare rolls or shared boards get their own simple rules of thumb.
 - **Human-like pacing,** from TileDrop: a bot looks at the dice for 1 to 3 seconds, taps the dice it keeps one at a time, rolls, and takes longer to pick a box when the choice is close. Fast mode is for testing.
-- **Online later:** rooms and accounts reuse TileDrop's server, sign-in and chat once the solo version is solid. Not part of the first build.
+- **Online:** rooms and accounts reuse TileDrop's sign-in and Lightsail server (Tucker made this the immediate priority, December 14, 2026). Private rooms by code or link, 2 to 6 seats, bots in any seat, turn timer (off, 30, 60, 90 or 120 seconds; when it runs out the dice showing are scored for you), and a player who leaves has their turns played for them. Chat comes later.
+- **Games survive interruptions** (Tucker, December 14, 2026): a refresh, switching apps, a reboot of the device, or a server restart drops you back into the same game. Solo games are saved on the device after every move; online seats are kept by the device's session and by your account, and the server saves rooms to disk.
+- **Large screens** (Tucker, December 14, 2026): on tablets such as an iPad and on desktops the scorecard fills all the height above the dice tray (the whole right column side by side), with rows and text growing to fit.
 
 ## Accounts, scores and ratings
 
@@ -360,7 +362,7 @@ Proposed build order once Tucker says go, each step playable on Dev before the n
 3. Modes with special turns: Yamb, Hooligan, Power Up, Rainbow.
 4. Shared-board modes: Grab and Steal, Little Spin, Shared Roll.
 5. Word Spin (needs a word list and letter dice).
-6. Sign-in, game history and online rooms, reusing TileDrop's accounts and server; then Elo ratings, leaderboards and Quick Play matching.
+6. Sign-in, game history and online rooms, reusing TileDrop's accounts and server; then Elo ratings, leaderboards and Quick Play matching. In progress (December 14, 2026): sign-in and online rooms are built; game history, ratings, leaderboards and Quick Play are next.
 
 Decided (Tucker, December 14, 2026): the design is approved as written, and BoneSpin lives at bonespin.bapstack.com.
 

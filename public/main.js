@@ -4,7 +4,10 @@ import {
   bonusTarget, callable, mustCall, POWER, POWER_HELP,
 } from "./engine.js";
 import { MODES, modeById } from "./modes/index.js";
-import { LocalGame } from "./local.js";
+import { LocalGame, savedLocalGame, clearLocalGame } from "./local.js";
+import { CONFIG } from "./config.js";
+import { Online, OnlineGame, savedSession } from "./net.js";
+import * as auth from "./auth.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -19,6 +22,9 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 
+// Panel contents; null and false entries are skipped.
+const setPanel = (...kids) => $("panel").replaceChildren(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+
 // Choices are remembered on this device.
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem("bs." + k); return v === null ? d : v; } catch { return d; } },
@@ -28,7 +34,8 @@ const store = {
 const PIPS = { 1: [5], 2: [3, 7], 3: [3, 5, 7], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-let game = null;      // LocalGame
+let game = null;      // LocalGame or OnlineGame
+let online = null;    // Online: the connection, once online play is used
 let mode = null;      // mode data
 let fresh = null;     // { player, box } just filled, highlighted on the card
 let toastTimer = 0;
@@ -66,23 +73,227 @@ function startMenu() {
     settingsBox,
     el("div", { class: "stack" },
       el("button", { class: "btn primary", type: "button", id: "start" }, "Start game"),
-      game && game.g.status === "playing" ? el("button", { class: "btn ghost", type: "button", onclick: closePanel }, "Back to the game") : null),
+      game && game.g && game.g.status === "playing" ? el("button", { class: "btn ghost", type: "button", onclick: closePanel }, "Back to the game") : null),
+    onlineSection(),
   );
   $("mode").addEventListener("change", (e) => { const mm = modeById(e.target.value); blurb.textContent = mm.blurb; fillSettings(mm); });
   $("start").addEventListener("click", () => {
-    const mm = modeById($("mode").value);
-    const settings = {};
-    for (const s of mm.settings || []) {
-      settings[s.id] = $("set-" + s.id).value;
-      store.set("set." + mm.id + "." + s.id, settings[s.id]);
-    }
-    const name = $("name").value.trim().slice(0, 16) || "You";
+    const { mm, settings, name } = menuChoices();
     const opts = { mode: mm, name, opponents: Number($("opponents").value), skill: $("skill").value, fast: $("speed").value === "fast", settings };
-    store.set("name", name); store.set("mode", mm.id); store.set("opponents", opts.opponents);
-    store.set("skill", opts.skill); store.set("speed", $("speed").value);
+    store.set("opponents", opts.opponents); store.set("skill", opts.skill); store.set("speed", $("speed").value);
+    leaveOnline();
     newGame(opts);
   });
   openPanel();
+}
+
+// Mode, settings and name from the start menu (remembered for next time).
+function menuChoices() {
+  const mm = modeById($("mode").value);
+  const settings = {};
+  for (const s of mm.settings || []) {
+    settings[s.id] = $("set-" + s.id).value;
+    store.set("set." + mm.id + "." + s.id, settings[s.id]);
+  }
+  const name = $("name").value.trim().slice(0, 16) || "You";
+  store.set("name", name); store.set("mode", mm.id);
+  return { mm, settings, name };
+}
+
+// ---------- Online: sign-in and rooms ----------
+
+const signedIn = () => !auth.authEnabled() || !!auth.currentUser();
+const turnLabel = (t) => (t ? `${t} seconds a turn` : "No turn timer");
+
+function onlineSection() {
+  if (!CONFIG.wsUrl) return null;
+  const box = el("div", { class: "online" }, el("h3", {}, "Play online"));
+  if (!signedIn()) {
+    box.append(
+      el("p", { class: "hint" }, "Play friends on their own phones or computers. You need a BapStack Games account (the same one as TileDrop)."),
+      el("div", { class: "stack" },
+        el("button", { class: "btn", type: "button", onclick: () => auth.signIn({ after: { room: pendingRoom() } }) }, "Sign in"),
+        el("button", { class: "btn ghost", type: "button", onclick: () => auth.signIn({ signUp: true, after: { room: pendingRoom() } }) }, "Create an account")));
+    return box;
+  }
+  const timer = store.get("turnSeconds", "60");
+  box.append(
+    el("div", { class: "field" },
+      el("label", { for: "turn-seconds" }, "Turn timer"),
+      el("select", { id: "turn-seconds" }, [0, 30, 60, 90, 120].map((t) => el("option", { value: t, selected: String(t) === timer }, turnLabel(t)))),
+      el("div", { class: "hint" }, "When time runs out, the dice showing are scored for you.")),
+    el("div", { class: "stack" },
+      el("button", { class: "btn", type: "button", onclick: createRoom }, "Create an online room")),
+    el("form", { class: "join-row", onsubmit: (e) => { e.preventDefault(); joinRoom($("join-code").value); } },
+      el("input", { id: "join-code", placeholder: "Room code", maxlength: 5, autocomplete: "off", autocapitalize: "characters", spellcheck: "false", "aria-label": "Room code" }),
+      el("button", { class: "btn", type: "submit" }, "Join")),
+    auth.authEnabled() ? el("p", { class: "hint signed" }, `Signed in as ${auth.currentUser().email}. `,
+      el("button", { class: "linkish", type: "button", onclick: () => { leaveOnline(); auth.signOut(); } }, "Sign out")) : null,
+  );
+  return box;
+}
+
+const pendingRoom = () => new URL(location.href).searchParams.get("room") || undefined;
+
+// Connects once; later calls reuse the connection.
+function connect() {
+  if (online) return online;
+  online = new Online(CONFIG.wsUrl, async () => ({ name: store.get("name", "Player"), idToken: auth.authEnabled() ? await auth.idToken() : undefined }));
+  online.on("room", onRoom);
+  online.on("game", onGameMsg);
+  online.on("error", (m) => {
+    toast(m.error);
+    if (m.removed) { dropOnlineGame(); setRoomInUrl(null); startMenu(); }
+    else if (online && !online.room && !game && $("overlay").hidden) { setRoomInUrl(null); startMenu(); }
+  });
+  online.on("authError", (m) => {
+    leaveOnline();
+    auth.forgetTokens();
+    toast(m.error);
+    startMenu();
+  });
+  online.on("close", () => setConn(false));
+  online.on("open", () => setConn(true));
+  return online;
+}
+
+function setConn(up) {
+  document.body.classList.toggle("offline", !!online && !up);
+  if (!up && online && online.room) $("conn").hidden = false;
+  if (up) $("conn").hidden = true;
+}
+
+function leaveOnline() {
+  if (!online) return;
+  if (online.room) online.leave();
+  setRoomInUrl(null);
+  dropOnlineGame();
+  const o = online;
+  online = null;
+  setTimeout(() => o.close(), 300);   // let the leave go out first
+}
+
+function dropOnlineGame() {
+  if (game && game instanceof OnlineGame) { game.destroy(); game = null; }
+}
+
+function createRoom() {
+  if (!signedIn()) return startMenu();
+  const { mm, settings, name } = menuChoices();
+  const turnSeconds = Number($("turn-seconds").value);
+  store.set("turnSeconds", turnSeconds);
+  if (game instanceof LocalGame) { game.destroy(); game = null; }
+  clearLocalGame();
+  connect().send({ t: "create", name, mode: mm.id, settings, turnSeconds });
+}
+
+function joinRoom(code) {
+  code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length !== 5) return toast("Room codes are 5 letters and numbers.");
+  if (!signedIn()) return auth.signIn({ after: { room: code } });
+  if (game instanceof LocalGame) { game.destroy(); game = null; }
+  clearLocalGame();
+  const name = $("name") ? $("name").value.trim().slice(0, 16) || store.get("name", "Player") : store.get("name", "Player");
+  connect().send({ t: "join", code, name });
+}
+
+// Opened an invite link: say who you are (and sign in) before joining.
+function joinPanel(code) {
+  const go = (e) => {
+    e && e.preventDefault();
+    const name = $("name").value.trim().slice(0, 16);
+    if (!name) return $("name").focus();
+    store.set("name", name);
+    if (!signedIn()) return auth.signIn({ after: { room: code } });
+    joinRoom(code);
+  };
+  setPanel(
+    el("h2", { id: "panel-title" }, "Join room ", el("span", { class: "code" }, code)),
+    el("p", {}, "You've been invited to a BoneSpin game."),
+    el("form", { onsubmit: go },
+      el("div", { class: "field" },
+        el("label", { for: "name" }, "Your name"),
+        el("input", { id: "name", maxlength: 16, value: store.get("name", ""), autocomplete: "nickname", required: true })),
+      !signedIn() ? el("p", { class: "hint" }, "Online games need a BapStack Games account (the same one as TileDrop). It only takes a minute.") : null,
+      el("div", { class: "stack" },
+        el("button", { class: "btn primary", type: "submit" }, signedIn() ? "Join the game" : "Sign in and join"),
+        !signedIn() ? el("button", { class: "btn", type: "button", onclick: () => { const n = $("name").value.trim(); if (n) store.set("name", n.slice(0, 16)); auth.signIn({ signUp: true, after: { room: code } }); } }, "Create an account and join") : null,
+        el("button", { class: "btn ghost", type: "button", onclick: () => { setRoomInUrl(null); startMenu(); } }, "Not now"))),
+  );
+  openPanel();
+}
+
+function setRoomInUrl(code) {
+  const url = new URL(location.href);
+  if (code) url.searchParams.set("room", code); else url.searchParams.delete("room");
+  history.replaceState(null, "", url);
+}
+
+const inviteLink = (code) => { const u = new URL(location.href); u.search = ""; u.hash = ""; u.searchParams.set("room", code); return u.toString(); };
+
+function onRoom(room) {
+  setRoomInUrl(room.code);
+  if (room.status === "lobby") {
+    dropOnlineGame();
+    mode = null;
+    lobbyPanel(room);
+  } else if (!(game instanceof OnlineGame)) {
+    if (game) game.destroy();
+    game = new OnlineGame(online);
+    game.subscribe(onChange);
+    fresh = null; viewing = null;
+  }
+  if (room.status === "over" && game && game.g && !$("overlay").hidden && $("panel").dataset.kind === "over") gameOverPanel(game.g);
+}
+
+function onGameMsg(msg) {
+  if (!(game instanceof OnlineGame)) {
+    if (game) game.destroy();
+    game = new OnlineGame(online);
+    game.subscribe(onChange);
+  }
+  const first = !game.g;
+  game.update(msg);
+  if (first) {
+    mode = game.mode;
+    if (game.g.status === "over") gameOverPanel(game.g); else closePanel();
+  }
+}
+
+function lobbyPanel(room) {
+  const host = online.isHost();
+  const m = modeById(room.modeId);
+  const link = inviteLink(room.code);
+  const share = async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: "BoneSpin", text: `Join my BoneSpin game (${m.name}). Room ${room.code}`, url: link });
+      else { await navigator.clipboard.writeText(link); toast("Invite link copied."); }
+    } catch { /* cancelled */ }
+  };
+  const settingNames = (m.settings || []).map((s) => { const o = s.options.find(([v]) => String(v) === String(room.settings[s.id])); return o ? `${s.label}: ${o[1]}` : null; }).filter(Boolean);
+  const skill = store.get("botSkill", "normal");
+  $("panel").dataset.kind = "lobby";
+  setPanel(
+    el("h2", { id: "panel-title" }, "Room ", el("span", { class: "code" }, room.code)),
+    el("p", {}, `${m.name}. ${turnLabel(room.turnSeconds)}.`, settingNames.length ? " " + settingNames.join(". ") + "." : ""),
+    el("div", { class: "invite" },
+      el("input", { readonly: true, value: link, "aria-label": "Invite link", onclick: (e) => e.target.select() }),
+      el("button", { class: "btn", type: "button", onclick: share }, navigator.share ? "Share" : "Copy")),
+    el("ul", { class: "seats" }, room.players.map((p) => el("li", {},
+      el("span", { class: "who" }, p.name, p.id === online.id ? " (you)" : "", p.id === room.host ? " · host" : "",
+        p.bot ? ` · bot, ${p.bot.skill}` : !p.connected ? " · away" : ""),
+      host && p.id !== online.id ? el("button", { class: "linkish", type: "button", onclick: () => online.send({ t: "remove", id: p.id }) }, "Remove") : null))),
+    room.watchers ? el("p", { class: "hint" }, `${room.watchers} watching`) : null,
+    host ? el("div", { class: "join-row" },
+      el("select", { id: "bot-skill", "aria-label": "Bot skill" }, [["easy", "Easy bot"], ["normal", "Normal bot"], ["hard", "Hard bot"]].map(([v, t]) => el("option", { value: v, selected: v === skill }, t))),
+      el("button", { class: "btn", type: "button", disabled: room.players.length >= room.max, onclick: () => { store.set("botSkill", $("bot-skill").value); online.send({ t: "addBot", skill: $("bot-skill").value }); } }, "Add bot")) : null,
+    el("div", { class: "stack" },
+      host ? el("button", { class: "btn primary", type: "button", disabled: room.players.length < 2, onclick: () => online.send({ t: "start" }) },
+        room.players.length < 2 ? "Waiting for players…" : `Start game (${room.players.length} players)`)
+        : el("p", { class: "hint" }, "Waiting for the host to start the game…"),
+      el("button", { class: "btn ghost", type: "button", onclick: () => { leaveOnline(); startMenu(); } }, "Leave room")),
+  );
+  openPanel(false);
 }
 
 let lastOptions = null;
@@ -101,18 +312,20 @@ function newGame(opts) {
 
 // ---------- Panels ----------
 
-function openPanel() {
+function openPanel(focus = true) {
+  const wasOpen = !$("overlay").hidden;
   $("overlay").hidden = false;
   const panel = $("panel");
+  if (!focus && wasOpen) return;   // a lobby update: keep the scroll and focus
   panel.scrollTop = 0;
   const f = panel.querySelector("input, select");
-  if (f) f.focus(); else { panel.tabIndex = -1; panel.focus({ preventScroll: true }); }
+  if (f && focus) f.focus(); else { panel.tabIndex = -1; panel.focus({ preventScroll: true }); }
 }
-function closePanel() { $("overlay").hidden = true; }
+function closePanel() { $("overlay").hidden = true; $("panel").dataset.kind = ""; }
 
 function helpPanel() {
   const m = mode || modeById(store.get("mode", "classic"));
-  $("panel").replaceChildren(
+  setPanel(
     el("h2", { id: "panel-title" }, "How to play: " + m.name),
     el("ol", { class: "rules" }, m.rules.map((r) => el("li", {}, r))),
     el("div", { class: "stack" }, el("button", { class: "btn primary", type: "button", onclick: () => (game ? closePanel() : startMenu()) }, game ? "Back to the game" : "Back")),
@@ -121,36 +334,51 @@ function helpPanel() {
 }
 
 function menuPanel() {
-  $("panel").replaceChildren(
-    el("h2", { id: "panel-title" }, "Menu"),
+  const room = game instanceof OnlineGame && online && online.room;
+  setPanel(
+    el("h2", { id: "panel-title" }, room ? `Menu · Room ${room.code}` : "Menu"),
     el("div", { class: "stack" },
       el("button", { class: "btn primary", type: "button", onclick: closePanel }, "Back to the game"),
       el("button", { class: "btn", type: "button", onclick: helpPanel }, "How to play"),
-      el("button", { class: "btn", type: "button", onclick: startMenu }, "New game")),
+      room ? el("button", { class: "btn", type: "button", onclick: async () => {
+        const link = inviteLink(room.code);
+        try { if (navigator.share) await navigator.share({ title: "BoneSpin", url: link }); else { await navigator.clipboard.writeText(link); toast("Link copied. New people join as watchers."); } } catch { /* cancelled */ }
+      } }, "Invite someone to watch") : null,
+      room ? el("button", { class: "btn", type: "button", onclick: () => { leaveOnline(); startMenu(); } }, "Leave the game")
+        : el("button", { class: "btn", type: "button", onclick: startMenu }, "New game")),
+    room ? el("p", { class: "hint" }, "If you leave, your turns are played for you.") : null,
   );
   openPanel();
 }
 
 function gameOverPanel(g) {
   const rows = standings(g, mode);
-  const me = rows.find((r) => r.index === 0);
+  const me = rows.find((r) => r.index === meIdx());
   const solo = g.players.length === 1;
-  const hasPoints = me.points !== null;
-  const title = solo ? `You scored ${me.total}` : me.place === 1 ? (rows.filter((r) => r.place === 1).length > 1 ? "A tie for first!" : "You win!") : `${rows[0].name} wins`;
+  const hasPoints = rows[0].points !== null;
+  const title = !me ? `${rows[0].name} wins` : solo ? `You scored ${me.total}` : me.place === 1 ? (rows.filter((r) => r.place === 1).length > 1 ? "A tie for first!" : "You win!") : `${rows[0].name} wins`;
   const best = Number(store.get("best." + mode.id, "0"));
-  if (me.total > best) store.set("best." + mode.id, me.total);
-  $("panel").replaceChildren(
+  if (me && me.total > best) store.set("best." + mode.id, me.total);
+  const isOnline = game instanceof OnlineGame;
+  const host = isOnline && online && online.isHost();
+  $("panel").dataset.kind = "over";
+  setPanel(
     el("h2", { id: "panel-title" }, title),
-    el("p", {}, me.total > best && best > 0 ? `A new personal best in ${mode.name} (was ${best}).` : best ? `Your best in ${mode.name}: ${Math.max(best, me.total)}.` : `${mode.name}, ${g.players.length} player${solo ? "" : "s"}.`),
+    el("p", {}, !me ? `${mode.name}, ${g.players.length} players.` : me.total > best && best > 0 ? `A new personal best in ${mode.name} (was ${best}).` : best ? `Your best in ${mode.name}: ${Math.max(best, me.total)}.` : `${mode.name}, ${g.players.length} player${solo ? "" : "s"}.`),
     el("table", {},
       el("thead", {}, el("tr", {}, el("th", {}, "#"), el("th", {}, "Player"), el("th", { class: "num" }, "Bonus"), el("th", { class: "num" }, "Total"),
         hasPoints ? el("th", { class: "num" }, "Points") : null)),
       el("tbody", {}, rows.map((r) => el("tr", { class: r.place === 1 ? "win" : "" },
-        el("td", {}, String(r.place)), el("td", {}, r.name + (r.instant ? " (served five-alike)" : "")),
+        el("td", {}, String(r.place)), el("td", {}, r.name + (r.index === meIdx() && !solo ? " (you)" : "") + (r.instant ? " (served five-alike)" : "")),
         el("td", { class: "num" }, String(r.bonus + r.extra)), el("td", { class: "num" }, String(r.total)),
         hasPoints ? el("td", { class: "num" }, String(r.points)) : null)))),
-    el("div", { class: "stack" },
-      el("button", { class: "btn primary", type: "button", onclick: () => newGame(lastOptions) }, "Play again"),
+    isOnline ? el("div", { class: "stack" },
+      host ? el("button", { class: "btn primary", type: "button", onclick: () => online.send({ t: "again" }) }, "Play again (same room)")
+        : el("p", { class: "hint" }, "The host can start another game in this room."),
+      el("button", { class: "btn", type: "button", onclick: () => { leaveOnline(); startMenu(); } }, "Leave room"),
+      el("button", { class: "btn ghost", type: "button", onclick: closePanel }, "Look at the card"))
+    : el("div", { class: "stack" },
+      el("button", { class: "btn primary", type: "button", onclick: () => newGame(lastOptions || { ...game.opts, mode: modeById(game.opts.modeId) }) }, "Play again"),
       el("button", { class: "btn", type: "button", onclick: startMenu }, "Change settings"),
       el("button", { class: "btn ghost", type: "button", onclick: closePanel }, "Look at the card")),
   );
@@ -160,6 +388,9 @@ function gameOverPanel(g) {
 // ---------- Rendering ----------
 
 const ncolsOf = () => columnsOf(mode).length;
+// Your seat: 0 in a game on this device; online, wherever the server put you (-1 = watching).
+const meIdx = () => (game ? game.me : 0);
+const nameOf = (g, i) => (i === meIdx() ? "You" : g.players[i].name);
 const cellName = (id) => {
   const c = game.g.cells.find((x) => x.id === id);
   const col = columnsOf(mode)[c.col];
@@ -168,19 +399,20 @@ const cellName = (id) => {
 let viewing = null;   // whose card a many-column mode shows; null = follow the turn
 
 function onChange(g, ev) {
+  if (game && game.mode) mode = game.mode;   // online: the server may have changed it
   if (ev.type === "fill") {
     fresh = { player: ev.player, box: ev.box };
-    const who = g.players[ev.player];
-    const tail = ev.second ? (who.bot ? " Double: one more box." : " Double! Pick a second box.") : "";
-    toast(`${who.bot ? who.name : "You"}: ${ev.score} in ${cellName(ev.box)}${ev.extra ? ` +${ev.extra} extra BoneSpin!` : ""}${ev.instantWin ? " Served on the first roll: instant win!" : ""}${tail}`);
-    if (g.turn === 0 && !ev.second) viewing = null;
+    const mineNow = ev.player === meIdx();
+    const tail = ev.second ? (mineNow ? " Double! Pick a second box." : " Double: one more box.") : "";
+    toast(`${nameOf(g, ev.player)}: ${ev.score} in ${cellName(ev.box)}${ev.extra ? ` +${ev.extra} extra BoneSpin!` : ""}${ev.instantWin ? " Served on the first roll: instant win!" : ""}${tail}`);
+    if (g.turn === meIdx() && !ev.second) viewing = null;
   }
-  if (ev.type === "call") {
-    const who = g.players[ev.player];
-    toast(`${who.bot ? who.name + " calls" : "You call"} ${cellName(ev.cell)}.`);
-  }
+  if (ev.type === "call") toast(`${ev.player === meIdx() ? "You call" : g.players[ev.player].name + " calls"} ${cellName(ev.cell)}.`);
+  if (ev.type === "timeout") toast(ev.player === meIdx() ? "Time ran out: your dice were scored for you." : `${g.players[ev.player].name} ran out of time.`);
+  if (ev.type === "left" && ev.player >= 0) toast(`${g.players[ev.player].name} left. Their turns are played for them.`);
   render(g, ev);
   if (ev.type === "fill" && g.status === "over") setTimeout(() => gameOverPanel(g), ev.instantWin ? 1600 : 900);
+  if (ev.type === "timeout" && g.status === "over") setTimeout(() => gameOverPanel(g), 900);
 }
 
 function render(g, ev = {}) {
@@ -198,19 +430,32 @@ function savedNote(p) {
 function renderStatus(g) {
   const s = $("status");
   const p = g.players[g.turn];
-  const mine = g.status === "playing" && !p.bot;
+  const mine = g.status === "playing" && g.turn === meIdx();
   s.classList.toggle("mine", mine);
   if (g.status === "over") {
     const top = standings(g, mode)[0];
     const how = top.instant ? " with a served five-alike" : top.points !== null ? ` with ${top.points} points` : ` with ${top.total}`;
-    s.replaceChildren("Game over. ", el("strong", {}, g.players.length === 1 ? (top.points !== null ? `You scored ${top.total} (${top.points} points).` : `You scored ${top.total}.`) : `${top.name} wins${how}.`));
+    s.replaceChildren("Game over. ", el("strong", {}, g.players.length === 1 ? (top.points !== null ? `You scored ${top.total} (${top.points} points).` : `You scored ${top.total}.`) : `${top.index === meIdx() ? "You win" : top.name + " wins"}${how}.`));
     return;
   }
   const avail = rollsAvailable(g, mode);
   if (!mine) {
-    s.replaceChildren(el("strong", {}, p.name), g.secondFill ? " is picking a second box…" : hasRolled(g) ? ` is rolling (${avail} left)…` : " is up next…");
+    s.replaceChildren(el("strong", {}, p.name), g.secondFill ? " is picking a second box…" : hasRolled(g) ? ` is rolling (${avail} left)…` : " is up next…", clockNote());
     return;
   }
+  renderStatusInner(g, s, p, avail);
+  s.append(clockNote());
+}
+
+// Seconds left on an online turn clock.
+function clockNote() {
+  const end = game && game.turnEndsAt;
+  if (!end || game.g.status !== "playing") return "";
+  const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+  return el("span", { class: "clock" + (left <= 10 ? " low" : "") }, ` ${left}s`);
+}
+
+function renderStatusInner(g, s, p, avail) {
   if (!hasRolled(g)) { s.replaceChildren(el("strong", {}, "Your turn."), " Roll the dice." + savedNote(p) + orderNote(g)); return; }
   if (g.secondFill) { s.replaceChildren(el("strong", {}, "Double!"), " Pick a second box for the same dice (×2)."); return; }
   const power = powerNote(g);
@@ -255,7 +500,7 @@ function wildMessage(g) {
 }
 
 function renderDice(g, ev) {
-  const mine = g.status === "playing" && !g.players[g.turn].bot;
+  const mine = g.status === "playing" && g.turn === meIdx();
   const rolled = hasRolled(g);
   const avail = rollsAvailable(g, mode);
   const blocked = mustCall(g, mode);
@@ -306,7 +551,8 @@ function renderCard(g) {
   const cols = columnsOf(mode);
   const multi = cols.length > 1;
   const cur = g.status === "playing" ? g.turn : -1;
-  const mine = cur === 0;
+  const me = meIdx();
+  const mine = cur === me && me >= 0;
   const picking = mine && hasRolled(g);
   const calls = picking ? new Set(callable(g, mode)) : new Set();
   const blocked = picking && mustCall(g, mode);
@@ -314,12 +560,12 @@ function renderCard(g) {
   const allowed = opts.filter((o) => o.allowed);
   const bestScore = allowed.length ? Math.max(...allowed.map((o) => o.score)) : -1;
   const tot = g.players.map((p) => totals(p, mode, g.cells));
-  const view = multi ? (viewing ?? (cur >= 0 ? cur : 0)) : null;
+  const view = multi ? (viewing ?? (cur >= 0 ? cur : Math.max(0, me))) : null;
 
   // The table's data columns: { player, col, label, active }.
   const dcols = multi
     ? cols.map((c, ci) => ({ player: view, col: ci, label: c.label || String(ci + 1), title: c.name, active: view === cur }))
-    : g.players.map((p, i) => ({ player: i, col: 0, label: i === 0 ? (n > 1 ? "You" : p.name) : p.name, title: p.bot ? p.name + " (bot, " + p.bot.skill + ")" : p.name, active: i === cur }));
+    : g.players.map((p, i) => ({ player: i, col: 0, label: i === me ? (n > 1 ? "You" : p.name) : p.name, title: p.bot ? p.name + " (bot, " + p.bot.skill + ")" : p.name, active: i === cur }));
 
   const head = el("tr", {}, el("th", { scope: "col" }, el("span", { class: "sr" }, "Box")),
     dcols.map((d) => el("th", { scope: "col", class: d.active ? "active" : "", title: d.title }, d.label)));
@@ -331,9 +577,9 @@ function renderCard(g) {
       const v = g.players[d.player].card[id];
       const td = el("td", { class: (d.active ? "active-col" : "") + (fresh && fresh.player === d.player && fresh.box === id ? " fresh" : "") + (d.active && g.called === id ? " called" : "") });
       if (v !== null) td.textContent = String(v);
-      else if (d.player === 0 && calls.has(id) && (blocked || cols[d.col].order === "called")) {
+      else if (d.player === me && calls.has(id) && (blocked || cols[d.col].order === "called")) {
         td.append(el("button", { class: "pick call", type: "button", "aria-label": `Call ${cellName(id)}`, onclick: () => game.call(id) }, "Call"));
-      } else if (d.player === 0 && picking && !blocked) {
+      } else if (d.player === me && picking && !blocked) {
         const o = opts.find((x) => x.id === id);
         td.append(el("button", {
           class: "pick" + (o.score === 0 ? " zero" : "") + (o.allowed && o.score === bestScore && o.score > 0 ? " best" : ""),
@@ -391,7 +637,7 @@ function renderCard(g) {
       type: "button", class: "tab" + (i === view ? " on" : "") + (i === cur ? " turn" : ""),
       "aria-pressed": i === view ? "true" : "false",
       onclick: () => { viewing = i === cur ? null : i; renderCard(g); },
-    }, i === 0 ? "You" : p.name, el("span", { class: "tab-score" }, String(tot[i].total)))));
+    }, i === me ? "You" : p.name, el("span", { class: "tab-score" }, String(tot[i].total)))));
   }
 }
 
@@ -406,14 +652,57 @@ function toast(text) {
 // ---------- Wiring ----------
 
 $("roll").addEventListener("click", () => game && game.roll());
-$("menu-btn").addEventListener("click", () => (game ? menuPanel() : startMenu()));
+$("menu-btn").addEventListener("click", () => (game && game.g ? menuPanel() : online && online.room ? lobbyPanel(online.room) : startMenu()));
 $("help-btn").addEventListener("click", helpPanel);
-$("overlay").addEventListener("click", (e) => { if (e.target === $("overlay") && game) closePanel(); });
+$("overlay").addEventListener("click", (e) => { if (e.target === $("overlay") && game && game.g) closePanel(); });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("overlay").hidden && game) { closePanel(); return; }
-  if (!$("overlay").hidden || !game || e.target.closest("input, select")) return;
+  if (e.key === "Escape" && !$("overlay").hidden && game && game.g) { closePanel(); return; }
+  if (!$("overlay").hidden || !game || !game.g || e.target.closest("input, select")) return;
   if (e.key === " " || e.key === "r") { e.preventDefault(); game.roll(); }
   else if (/^[1-7]$/.test(e.key)) game.toggle(Number(e.key) - 1);
 });
+// The online turn clock ticks down once a second.
+setInterval(() => { if (game && game.g && game.turnEndsAt && game.g.status === "playing") renderStatus(game.g); }, 1000);
 
-startMenu();
+// On load: finish a sign-in, then carry on with whatever was going on, so a
+// refresh, an app switch or a reboot drops you back into your game.
+async function boot() {
+  const back = await auth.finishSignIn();
+  if (back && back.error) toast(back.error);
+  const room = (back && back.after && back.after.room) || pendingRoom();
+  if (room && CONFIG.wsUrl) {
+    if (!signedIn() || store.get("name", "") === "") return joinPanel(room);
+    joinRoom(room);
+    return;
+  }
+  const local = savedLocalGame();
+  if (local) {
+    try {
+      const m = modeById(local.opts.modeId);
+      if (m.id !== local.opts.modeId) throw new Error("mode gone");
+      resumeGame(local);
+      return;
+    } catch { clearLocalGame(); }
+  }
+  // An online seat from before (the server remembers it by this device's session or your account).
+  if (CONFIG.wsUrl && signedIn() && (savedSession() || auth.currentUser())) {
+    startMenu();
+    connect();
+    return;
+  }
+  startMenu();
+}
+
+function resumeGame(saved) {
+  if (game) game.destroy();
+  const opts = { ...saved.opts, mode: modeById(saved.opts.modeId) };
+  lastOptions = opts;
+  fresh = null; viewing = null;
+  game = new LocalGame(opts, saved.game);
+  mode = game.mode;
+  game.subscribe(onChange);
+  closePanel();
+  render(game.g, { type: "sync" });
+}
+
+boot();

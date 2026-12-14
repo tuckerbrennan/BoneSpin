@@ -484,3 +484,29 @@ export function standings(g, mode) {
   rows.forEach((r, i) => { r.place = i > 0 && cmp(r, rows[i - 1]) === 0 ? rows[i - 1].place : i + 1; });
   return rows;
 }
+
+// ---------- Saving and restoring ----------
+
+// A game as plain data (no random generator, no box functions), for the
+// server to send, and for saving so a game survives a refresh or a restart.
+export function exportGame(g) {
+  return {
+    modeId: g.modeId, settings: g.settings,
+    players: g.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot, card: p.card, extra: p.extra, banked: p.banked })),
+    turn: g.turn, round: g.round, dice: g.dice, held: g.held, locked: g.locked,
+    rollsLeft: g.rollsLeft, rollsUsed: g.rollsUsed, called: g.called, tally: g.tally, tallied: g.tallied,
+    power: g.power, secondFill: g.secondFill, status: g.status, winner: g.winner, seq: g.seq,
+  };
+}
+
+// The game back from exportGame(). mode must be resolved for its settings.
+// Throws if the data doesn't fit the mode (an old save from another version).
+export function importGame(data, mode, rand = fairRandom()) {
+  const cells = cellsOf(mode, data.settings);
+  const g = structuredClone(data);
+  if (g.modeId !== mode.id || g.dice.length !== mode.dice || !g.players.length) throw new Error("Saved game doesn't match its mode");
+  for (const p of g.players) {
+    if (cells.some((c) => !(c.id in p.card)) || Object.keys(p.card).length !== cells.length) throw new Error("Saved card doesn't match its mode");
+  }
+  return { ...g, cells, log: [], rand };
+}

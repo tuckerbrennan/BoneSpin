@@ -1,0 +1,13 @@
+{
+  "name": "bonespin-server",
+  "private": true,
+  "type": "module",
+  "description": "BoneSpin online rooms (WebSocket). Also serves public/ for local testing.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "aws-jwt-verify": "^5.2.1",
+    "ws": "^8.18.0"
+  }
+}

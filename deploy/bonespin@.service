@@ -1,0 +1,28 @@
+[Unit]
+Description=BoneSpin game server (%i)
+After=network.target
+
+# Two copies run on the TileDrop Lightsail instance: bonespin@prod (port 8788)
+# and bonespin@dev (port 8789). Caddy (Caddyfile in tuckerbrennan/bapstackgames)
+# sends https://tiledrop.bapstack.com/bonespin/* and /bonespin-dev/* to them.
+[Service]
+User=bonespin
+WorkingDirectory=/opt/bonespin/%i/server
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=COGNITO_USER_POOL_ID=us-east-2_2UIeWljMB
+Environment=COGNITO_CLIENT_ID=323b0msbllsogg9o3h0717nvvl
+# Rooms and games in progress are saved here, so a restart or deploy doesn't end them.
+StateDirectory=bonespin/%i
+Environment=STATE_FILE=/var/lib/bonespin/%i/rooms.json
+EnvironmentFile=/opt/bonespin/%i/deploy/bonespin-%i.env
+ExecStart=/usr/local/bin/node server.js
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -253,3 +253,44 @@ button { font: inherit; color: inherit; }
 /* Calls (Yamb's Called column, Hooligan) */
 .card .pick.call { color: var(--cyan); border-color: var(--cyan); background: rgba(77, 214, 255, 0.08); font-size: 0.8rem; }
 .card td.called { box-shadow: inset 0 0 0 2px var(--cyan); }
+
+/* The scorecard fills all the height above the dice tray (and the whole right
+   column side by side), so tablets and desktops use the full screen. Rows
+   grow to share the space; small phones still scroll. */
+.card-area { display: flex; flex-direction: column; }
+.card { flex: 1 0 auto; }
+.card tbody tr { height: auto; }
+@media (min-width: 700px) and (min-height: 700px) {
+  :root { --die: 72px; }
+  .card { font-size: clamp(0.95rem, 1.6vh, 1.3rem); }
+  .card thead th { font-size: clamp(0.8rem, 1.35vh, 1.05rem); height: clamp(36px, 4.2vh, 56px); }
+  .card tr.sum th, .card tr.sum td { font-size: clamp(0.8rem, 1.3vh, 1rem); }
+  .card tr.total th, .card tr.total td { font-size: clamp(0.95rem, 1.8vh, 1.4rem); }
+  .card .pick { height: clamp(26px, 3.2vh, 44px); font-size: inherit; }
+  .card th, .card td { padding: 0 10px; }
+  .status { font-size: 1rem; }
+}
+@media (min-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr) minmax(400px, 1.15fr); max-width: 1400px; }
+  .card-area { padding: 0; }
+}
+
+/* Online: start menu, lobby, connection */
+.panel .online { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.panel .online h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.panel .join-row, .panel .invite { display: flex; gap: 8px; margin-top: 10px; }
+.panel .join-row input { text-transform: uppercase; letter-spacing: 0.15em; font-weight: 700; }
+.panel .join-row .btn, .panel .invite .btn { flex: 0 0 auto; }
+.panel .invite input { font-size: 0.85rem; color: var(--muted); }
+.panel .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.12em; color: var(--yellow); }
+.panel ul.seats { list-style: none; padding: 0; margin: 14px 0 6px; }
+.panel ul.seats li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.panel .signed { margin-top: 12px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--cyan); cursor: pointer; text-decoration: underline; font-size: inherit; }
+.status .clock { font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.status .clock.low { color: var(--pink); }
+.conn {
+  position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 45;
+  background: var(--pink); color: #1a1426; font-weight: 800; padding: 6px 14px; border-radius: 999px; font-size: 0.85rem;
+}
+.conn[hidden] { display: none; }
