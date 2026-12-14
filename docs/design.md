@@ -300,6 +300,48 @@ Every mode gets tests: score checks for each box, and a few hundred full bot-onl
 - **Human-like pacing,** from TileDrop: a bot looks at the dice for 1 to 3 seconds, taps the dice it keeps one at a time, rolls, and takes longer to pick a box when the choice is close. Fast mode is for testing.
 - **Online later:** rooms and accounts reuse TileDrop's server, sign-in and chat once the solo version is solid. Not part of the first build.
 
+## Accounts, scores and ratings
+
+BoneSpin uses the same player accounts as TileDrop, keeps every finished game, and rates players with Elo so leaderboards and matchmaking can go by skill. Solo play and bot games need no account.
+
+### Sign-in
+
+- One account works in both games: the existing Cognito user pool tiledrop-players (us-east-2\_2UIeWljMB) and its public app client tiledrop-web. It is separate from any BapStack login.
+- BoneSpin's address has to be added to the app client's callback and sign-out URLs before sign-in works there. Changing the app client replaces its whole config, so the change starts from the current settings.
+- The sign-in pages and emails say TileDrop today. Since both games share them, they should say BapStack Games instead (open question).
+- The game server checks the sign-in token the same way TileDrop's does. Players choose a display name; email stays private.
+
+### Game history (historic scoreboard)
+
+- Every finished signed-in game is saved: date, mode and its settings, each player (people and bots), final score, box-by-box card, place, and rating change.
+- A History page lists your games newest first, filterable by mode, with your best score, average score and games played per mode. Opening a game shows every player's full scorecard.
+- Solo games are saved too, so personal bests count, but they don't change ratings.
+
+### Elo ratings
+
+- Everyone starts at 1200. Only finished online games against other signed-in people change ratings; bot games and solo games don't.
+- A game with several players counts as a head-to-head result against each other player: beating them is a win, a tied score is a draw. The rating change from each pairing is scaled by 1 / (players - 1), so a 6-player game moves a rating about as much as a 2-player one.
+- K-factor 32 for your first 20 rated games (shown as provisional), then 16.
+- A player who leaves or times out of a game takes a loss against everyone still playing.
+- Proposed: one rating per mode family, because skill doesn't carry across very different games. Families: Classic and Triple Play; Nordic, Nordic in Order and Big Six; Yacht, Generala, Golden Fifty and Crag; Colors and Rainbow; Balut; Yamb; Cheerio and Hooligan; Power Up; Grab and Steal; Shared Roll. Little Spin and Word Spin are unrated. An overall rating is the average across families you've played (open question).
+
+### Leaderboards
+
+- Ratings board per mode family: top players by rating, at least 10 rated games to appear, with your own place shown even when you're not near the top.
+- High scores board per mode: best single-game scores, all time and this week.
+- Later, matching TileDrop's plan: filters by country and by division (rating bands).
+
+### Skill-based matching
+
+- Quick Play: pick a mode and player count, and you join a queue. The server matches players within 100 rating points, widening by 50 every 10 seconds up to 400.
+- After 60 seconds with no match, it offers to start with bots in the empty seats (bot games are unrated).
+- Private rooms by code or link still work for playing with friends, at any skill gap, and they are rated if everyone is signed in (setting).
+
+### Where the data lives
+
+- Short term: alongside TileDrop's game server on the Lightsail instance, which already runs sign-in and rooms.
+- Planned: the same AWS backend TileDrop is moving to (API Gateway WebSocket, Lambda, DynamoDB, Cognito in us-east-2), with tables for games, ratings and leaderboards shared by both games and keyed by game.
+
 ## Build order and open questions
 
 Proposed build order once Tucker says go, each step playable on Dev before the next:
@@ -309,7 +351,7 @@ Proposed build order once Tucker says go, each step playable on Dev before the n
 3. Modes with special turns: Yamb, Hooligan, Power Up, Rainbow.
 4. Shared-board modes: Grab and Steal, Little Spin, Shared Roll.
 5. Word Spin (needs a word list and letter dice).
-6. Online rooms, accounts and chat, reusing TileDrop's server.
+6. Sign-in, game history and online rooms, reusing TileDrop's accounts and server; then Elo ratings, leaderboards and Quick Play matching.
 
 Open questions for Tucker:
 
@@ -318,6 +360,8 @@ Open questions for Tucker:
 - [ ] Rainbow: keep our 21-box version, or trim it?
 - [ ] Where does BoneSpin live: games.bapstack.com/games/bonespin, its own address, or both? Code goes in the new BoneSpin repo either way.
 - [ ] Triple Play: is our wild five-alike choice OK (wild only once all three BoneSpin boxes are filled)?
+- [ ] Ratings: one per mode family (proposed), one per mode, or one for all of BoneSpin?
+- [ ] Rename the shared sign-in pages and emails from TileDrop to BapStack Games?
 
 ## Sources
 
