@@ -13,5 +13,7 @@ BapStack's five-dice roll-and-score game for BapStack Games. See README.md for l
 - Never show Yahtzee, Yatzy, Kismet or any Hasbro or Winning Moves name, logo or rule text in the game. The "Also known as" names in design.md are for reference only.
 - Run `npm test` before committing.
 - Ask Tucker before pushing to `main` or deploying.
-- Environments: Dev and Prod only. Until BoneSpin has regular live players, every deploy goes to both at once.
+- Environments: Dev (https://dev.bonespin.bapstack.com) and Prod (https://bonespin.bapstack.com) only. Until BoneSpin has regular live players, every deploy goes to both at once.
+- Hosting: Amplify app `bonespin` (`d24tk6ozogzyvq`, us-east-2), manual uploads, branches `dev` and `prod`. Deploy with `deploy/deploy.sh [dev|prod|both]` after committing. The domain association `bonespin.bapstack.com` created its own Route 53 records in the bapstack.com zone.
+- bapstack.com has a wildcard `*.bapstack.com` pointing at the ACS website (Amplify app `acs-website-git`); BoneSpin's explicit records take precedence. Don't change the wildcard or that app.
 - A new mode is a data file in `public/modes/` plus its entry in `modes/index.js`, with score tests for each box and a bot-game run.

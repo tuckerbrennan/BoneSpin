@@ -2,7 +2,9 @@
 
 BoneSpin is BapStack's five-dice roll-and-score game, with 20 game modes chosen from one dropdown. Classic is the default.
 
-Status: step 1 is built: the rules engine, Classic, bots (Easy, Normal, Hard) and the table, for solo play or against up to 5 bots. The other 19 modes show as "coming soon". Not deployed yet. The design, with every mode's rules and the build order, is in [docs/design.md](docs/design.md).
+Status: step 1 is built: the rules engine, Classic, bots (Easy, Normal, Hard) and the table, for solo play or against up to 5 bots. The other 19 modes show as "coming soon".
+
+Live: https://bonespin.bapstack.com (Prod) and https://dev.bonespin.bapstack.com (Dev). The design, with every mode's rules and the build order, is in [docs/design.md](docs/design.md).
 
 ## Run it
 
@@ -21,6 +23,16 @@ npm test
 ```
 
 Runs the rules checks for every Classic box, the wild five-alike rule and the turn flow, then 300 full bot-only games with 1 to 6 players that must all end with every box filled and totals that add up. It also checks that Hard bots average well above Easy ones (Hard averages about 249 in solo play). Needs Node 20 or later.
+
+## Deploy
+
+Hosting is AWS Amplify app `bonespin` (`d24tk6ozogzyvq`, us-east-2), with branches `prod` (bonespin.bapstack.com) and `dev` (dev.bonespin.bapstack.com). It takes manual uploads, so pushing to GitHub doesn't deploy. After committing:
+
+```bash
+deploy/deploy.sh
+```
+
+That uploads `public/` to both branches, the rule until BoneSpin has regular live players. `deploy/deploy.sh dev` or `deploy/deploy.sh prod` does one. It needs the AWS CLI signed in to the BapStack account.
 
 ## Layout
 
