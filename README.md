@@ -2,7 +2,7 @@
 
 BoneSpin is BapStack's five-dice roll-and-score game, with 20 game modes chosen from one dropdown. Classic is the default.
 
-Status: step 1 is built: the rules engine, Classic, bots (Easy, Normal, Hard) and the table, for solo play or against up to 5 bots. The other 19 modes show as "coming soon".
+Status: steps 1 and 2 are built: the rules engine, bots (Easy, Normal, Hard) and the table, for solo play or against up to 5 bots, in 12 modes: Classic, Triple Play, Yacht, Nordic, Nordic in Order, Big Six, Generala, Golden Fifty, Colors, Balut, Cheerio and Crag. The other 8 modes show as "coming soon".
 
 Live: https://bonespin.bapstack.com (Prod) and https://dev.bonespin.bapstack.com (Dev). The design, with every mode's rules and the build order, is in [docs/design.md](docs/design.md).
 
@@ -39,12 +39,12 @@ That uploads `public/` to both branches, the rule until BoneSpin has regular liv
 | File | What it does |
 | --- | --- |
 | `public/engine.js` | Rules engine: dice, rolls, keeping, scoring, the wild five-alike rule, turns, totals, standings. No DOM, so a future game server can share it. |
-| `public/modes/classic.js` | Classic as data: boxes, bonuses, settings and the How to play text. New modes go next to it. |
+| `public/modes/*.js` | Each mode as data: boxes, columns, bonuses, saved rolls, settings and the How to play text. `common.js` has the shared number boxes and dice helpers. |
 | `public/modes/index.js` | The 20 modes in dropdown order; modes without data show as "coming soon". |
 | `public/bot.js` | Bots. Hard looks ahead over the rolls left to pick which dice to keep; Normal adds noise; Easy chases its most common number. |
 | `public/local.js` | Runs a game in the browser, with bots at a human pace (or fast). |
 | `public/main.js`, `index.html`, `style.css` | Start menu, dice tray, scorecard and panels. |
-| `test/` | Rules tests and the bot-game simulation. |
+| `test/` | Rules tests (`engine`, `modes`) and bot games for every mode (`sim`, about 1½ minutes). |
 
 Keys: Space or R rolls, 1 to 5 keep or release a die.
 

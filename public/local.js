@@ -26,7 +26,7 @@ export class LocalGame {
   // ----- Your actions -----
   roll() {
     if (!this.isMyTurn()) return { ok: false };
-    const rolled = this.g.held.map((h) => !h || this.g.rollsLeft === this.mode.rolls);
+    const rolled = this.g.held.map((h) => !h || this.g.rollsUsed === 0);
     const res = roll(this.g, this.mode);
     if (res.ok) this.emit({ type: "roll", rolled });
     return res;
@@ -41,7 +41,7 @@ export class LocalGame {
     if (!this.isMyTurn()) return { ok: false };
     const player = this.g.turn;
     const res = fill(this.g, this.mode, box);
-    if (res.ok) this.afterChange({ type: "fill", player, box, score: res.score, extra: res.extra });
+    if (res.ok) this.afterChange({ type: "fill", player, box, score: res.score, extra: res.extra, instantWin: res.instantWin });
     return res;
   }
 
@@ -64,7 +64,7 @@ export class LocalGame {
         const p = g.players[g.turn];
         const step = botStep(g, mode, p.bot.skill);
         if (step.type === "roll") {
-          const first = g.rollsLeft === mode.rolls;
+          const first = g.rollsUsed === 0;
           await this.wait(first ? 600 : 1000, first ? 1200 : 3000);   // looking at the dice
           if (!first) {
             for (let i = 0; i < mode.dice; i++) {
@@ -87,7 +87,7 @@ export class LocalGame {
           if (!this.alive) return;
           const player = g.turn;
           const res = fill(g, mode, step.box);
-          this.emit({ type: "fill", player, box: step.box, score: res.score, extra: res.extra });
+          this.emit({ type: "fill", player, box: step.box, score: res.score, extra: res.extra, instantWin: res.instantWin });
           await this.wait(500, 900);                                  // let you see what they scored
         }
       }
