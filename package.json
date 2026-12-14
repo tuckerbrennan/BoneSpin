@@ -1,0 +1,10 @@
+{
+  "name": "bonespin",
+  "private": true,
+  "type": "module",
+  "description": "BoneSpin, BapStack's five-dice roll-and-score game. No build step: public/ is the site.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "python3 -m http.server 8790 --directory public"
+  }
+}

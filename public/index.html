@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BoneSpin · BapStack Games</title>
+  <meta name="description" content="Roll five dice up to three times and fill your scorecard. Play solo or against bots.">
+  <meta name="theme-color" content="#14121f">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="topbar">
+      <h1 class="title">BoneSpin<img class="title-moon" src="assets/moon.svg" alt="" width="24" height="24"></h1>
+      <span id="mode-chip" class="chip"></span>
+      <span id="round" class="chip"></span>
+      <button id="help-btn" class="icon-btn" type="button" aria-label="How to play">?</button>
+      <button id="menu-btn" class="icon-btn" type="button" aria-label="Menu">&#9776;</button>
+    </header>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+
+    <section class="tray" aria-label="Dice">
+      <div id="dice" class="dice"></div>
+      <div class="tray-controls">
+        <button id="roll" class="btn primary roll" type="button">Roll</button>
+      </div>
+    </section>
+
+    <section class="card-area" aria-label="Scorecard">
+      <table id="card" class="card"></table>
+    </section>
+  </div>
+
+  <div id="overlay" class="overlay" hidden>
+    <div id="panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title"></div>
+  </div>
+  <div id="toast" class="toast" aria-live="polite" hidden></div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

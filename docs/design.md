@@ -1,6 +1,6 @@
 # BoneSpin: game modes design
 
-Updated December 14, 2026 · Owner: Tucker · Design only, nothing built yet
+Updated December 14, 2026 · Owner: Tucker · Step 1 (Classic) built, not deployed
 
 Live copies: [Claude doc](https://claude.ai/artifact/9P9Avus4Au2LFjkNb6HetT) · [Google Doc](https://docs.google.com/document/d/1Z8Xb1nVxmIfatISYaGZV3zC0Vf1TchpSRbV_FUVGB-U/edit)
 
@@ -11,7 +11,7 @@ BoneSpin is our five-dice roll-and-score game for games.bapstack.com, with 20 ga
 - **Name.** BoneSpin (Tucker, December 14, 2026). The five-of-a-kind box in Classic is also called BoneSpin.
 - **Trademarks.** The site never shows "Yahtzee", "Yatzy", "Kismet" or any Hasbro or Winning Moves product name, logo or rule text. Each mode gets our own name and our own rule wording. Folk games with no owner (Yacht, Generala, Balut, Yamb, Cheerio, Hooligan, Crag) keep their traditional names. The "Also known as" column below is for our reference only and never appears in the game.
 - **Kniffel** is the same game as Classic, so it isn't a separate mode.
-- **Status.** Design only. Nothing is built or deployed for these modes yet. BoneSpin's code lives in its own repo, tuckerbrennan/bonespin, where this design is saved as docs/design.md. A copy is in Google Drive (BapStack Games folder).
+- **Status.** Step 1 of the build order is done: the engine, Classic, bots and the table, playable in the browser with tests. It isn't deployed yet, and the other 19 modes show as "coming soon" in the dropdown. BoneSpin's code lives in its own repo, tuckerbrennan/bonespin, where this design is saved as docs/design.md. A copy is in Google Drive (BapStack Games folder).
 
 ## Game modes
 
@@ -362,13 +362,16 @@ Proposed build order once Tucker says go, each step playable on Dev before the n
 5. Word Spin (needs a word list and letter dice).
 6. Sign-in, game history and online rooms, reusing TileDrop's accounts and server; then Elo ratings, leaderboards and Quick Play matching.
 
-Open questions for Tucker:
+Decided (Tucker, December 14, 2026): the design is approved as written.
 
-- [ ] Are the working names OK (Classic, Triple Play, Nordic, Big Six, Power Up, Grab and Steal, Little Spin, Word Spin, Shared Roll, and the box names Trio, Quad, Pair + trio, ladders, Anything)?
-- [ ] Keep Power Up, Grab and Steal, Little Spin, Word Spin and Shared Roll, which copy the mechanics of current Hasbro and Winning Moves products, or skip them?
-- [ ] Rainbow: keep our 21-box version, or trim it?
-- [ ] Where does BoneSpin live: games.bapstack.com/games/bonespin, its own address, or both? Code goes in the new BoneSpin repo either way.
-- [ ] Triple Play: is our wild five-alike choice OK (wild only once all three BoneSpin boxes are filled)?
+- [x] The working names stay (Classic, Triple Play, Nordic, Big Six, Power Up, Grab and Steal, Little Spin, Word Spin, Shared Roll, and the box names Trio, Quad, Pair + trio, ladders, Anything).
+- [x] Power Up, Grab and Steal, Little Spin, Word Spin and Shared Roll stay, with our own wording and art.
+- [x] Rainbow keeps our 21-box version.
+- [x] Triple Play: a five-alike is wild only once all three BoneSpin boxes are filled.
+
+Still open:
+
+- [ ] Where does BoneSpin live: games.bapstack.com/games/bonespin, its own address, or both? Code goes in the BoneSpin repo either way. Needed before the first deploy.
 
 ## Sources
 
