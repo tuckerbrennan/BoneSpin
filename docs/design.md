@@ -308,7 +308,7 @@ BoneSpin uses the same player accounts as TileDrop, keeps every finished game, a
 
 - One account works in both games: the existing Cognito user pool tiledrop-players (us-east-2\_2UIeWljMB) and its public app client tiledrop-web. It is separate from any BapStack login.
 - BoneSpin's address has to be added to the app client's callback and sign-out URLs before sign-in works there. Changing the app client replaces its whole config, so the change starts from the current settings.
-- The sign-in pages and emails say TileDrop today. Since both games share them, they should say BapStack Games instead (open question).
+- The sign-in pages and emails say TileDrop today. Since both games share them, they will say BapStack Games instead (Tucker decided, December 14, 2026). That changes the live TileDrop sign-in too, so it ships with BoneSpin's sign-in step.
 - The game server checks the sign-in token the same way TileDrop's does. Players choose a display name; email stays private.
 
 ### Game history (historic scoreboard)
@@ -323,7 +323,7 @@ BoneSpin uses the same player accounts as TileDrop, keeps every finished game, a
 - A game with several players counts as a head-to-head result against each other player: beating them is a win, a tied score is a draw. The rating change from each pairing is scaled by 1 / (players - 1), so a 6-player game moves a rating about as much as a 2-player one.
 - K-factor 32 for your first 20 rated games (shown as provisional), then 16.
 - A player who leaves or times out of a game takes a loss against everyone still playing.
-- Proposed: one rating per mode family, because skill doesn't carry across very different games. Families: Classic and Triple Play; Nordic, Nordic in Order and Big Six; Yacht, Generala, Golden Fifty and Crag; Colors and Rainbow; Balut; Yamb; Cheerio and Hooligan; Power Up; Grab and Steal; Shared Roll. Little Spin and Word Spin are unrated. An overall rating is the average across families you've played (open question).
+- One rating per mode family (Tucker decided, December 14, 2026), because skill doesn't carry across very different games. Families: Classic and Triple Play; Nordic, Nordic in Order and Big Six; Yacht, Generala, Golden Fifty and Crag; Colors and Rainbow; Balut; Yamb; Cheerio and Hooligan; Power Up; Grab and Steal; Shared Roll. Little Spin and Word Spin are unrated. Your profile also shows an overall figure, the average across the families you've played.
 
 ### Leaderboards
 
@@ -360,8 +360,6 @@ Open questions for Tucker:
 - [ ] Rainbow: keep our 21-box version, or trim it?
 - [ ] Where does BoneSpin live: games.bapstack.com/games/bonespin, its own address, or both? Code goes in the new BoneSpin repo either way.
 - [ ] Triple Play: is our wild five-alike choice OK (wild only once all three BoneSpin boxes are filled)?
-- [ ] Ratings: one per mode family (proposed), one per mode, or one for all of BoneSpin?
-- [ ] Rename the shared sign-in pages and emails from TileDrop to BapStack Games?
 
 ## Sources
 
