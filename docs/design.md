@@ -346,8 +346,8 @@ BoneSpin uses the same player accounts as TileDrop, keeps every finished game, a
 
 BoneSpin has two environments, Development and Production, and no Test environment (Tucker, December 14, 2026).
 
-- **Development (Dev):** every change goes here first, for Tucker to try on phone and desktop. It has its own address and its own game history, ratings and leaderboards, so test games never touch real players' numbers.
-- **Production (Prod):** the public game. Changes go to Prod only when Tucker asks, after he has checked them on Dev.
+- **Development (Dev):** where Tucker tries changes on phone and desktop. It has its own address and its own game history, ratings and leaderboards, so test games never touch real players' numbers.
+- **Production (Prod):** the public game. Deploy rule (Tucker, December 14, 2026): until BoneSpin has regular live players, every deploy goes to both Dev and Prod at once. After that, changes go to Dev first and move to Prod only when Tucker asks, after he has checked them on Dev.
 - Both use the shared BapStack Games sign-in (one account pool), with each environment's address added to the sign-in callback list.
 - Hosting follows the games site: AWS Amplify in us-east-2 with one Dev branch and one Prod branch, and the game server split the same way once online play is built.
 
