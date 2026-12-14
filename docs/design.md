@@ -6,7 +6,7 @@ Live copies: [Claude doc](https://claude.ai/artifact/9P9Avus4Au2LFjkNb6HetT) · 
 
 ## Summary
 
-BoneSpin is our five-dice roll-and-score game for games.bapstack.com, with 20 game modes in one dropdown and Classic as the default. Every mode is a roll-and-reroll game scored on a card (or, for two family modes, on a shared board). Dice games that aren't scorecard games, such as Farkle or Liar's Dice, are left out.
+BoneSpin is our five-dice roll-and-score game for BapStack Games, at bonespin.bapstack.com, with 20 game modes in one dropdown and Classic as the default. Every mode is a roll-and-reroll game scored on a card (or, for two family modes, on a shared board). Dice games that aren't scorecard games, such as Farkle or Liar's Dice, are left out.
 
 - **Name.** BoneSpin (Tucker, December 14, 2026). The five-of-a-kind box in Classic is also called BoneSpin.
 - **Trademarks.** The site never shows "Yahtzee", "Yatzy", "Kismet" or any Hasbro or Winning Moves product name, logo or rule text. Each mode gets our own name and our own rule wording. Folk games with no owner (Yacht, Generala, Balut, Yamb, Cheerio, Hooligan, Crag) keep their traditional names. The "Also known as" column below is for our reference only and never appears in the game.
@@ -346,8 +346,8 @@ BoneSpin uses the same player accounts as TileDrop, keeps every finished game, a
 
 BoneSpin has two environments, Development and Production, and no Test environment (Tucker, December 14, 2026).
 
-- **Development (Dev):** where Tucker tries changes on phone and desktop. It has its own address and its own game history, ratings and leaderboards, so test games never touch real players' numbers.
-- **Production (Prod):** the public game. Deploy rule (Tucker, December 14, 2026): until BoneSpin has regular live players, every deploy goes to both Dev and Prod at once. After that, changes go to Dev first and move to Prod only when Tucker asks, after he has checked them on Dev.
+- **Development (Dev):** where Tucker tries changes on phone and desktop. It has its own address (dev.bonespin.bapstack.com) and its own game history, ratings and leaderboards, so test games never touch real players' numbers.
+- **Production (Prod):** the public game at bonespin.bapstack.com. Deploy rule (Tucker, December 14, 2026): until BoneSpin has regular live players, every deploy goes to both Dev and Prod at once. After that, changes go to Dev first and move to Prod only when Tucker asks, after he has checked them on Dev.
 - Both use the shared BapStack Games sign-in (one account pool), with each environment's address added to the sign-in callback list.
 - Hosting follows the games site: AWS Amplify in us-east-2 with one Dev branch and one Prod branch, and the game server split the same way once online play is built.
 
@@ -362,16 +362,13 @@ Proposed build order once Tucker says go, each step playable on Dev before the n
 5. Word Spin (needs a word list and letter dice).
 6. Sign-in, game history and online rooms, reusing TileDrop's accounts and server; then Elo ratings, leaderboards and Quick Play matching.
 
-Decided (Tucker, December 14, 2026): the design is approved as written.
+Decided (Tucker, December 14, 2026): the design is approved as written, and BoneSpin lives at bonespin.bapstack.com.
 
 - [x] The working names stay (Classic, Triple Play, Nordic, Big Six, Power Up, Grab and Steal, Little Spin, Word Spin, Shared Roll, and the box names Trio, Quad, Pair + trio, ladders, Anything).
 - [x] Power Up, Grab and Steal, Little Spin, Word Spin and Shared Roll stay, with our own wording and art.
 - [x] Rainbow keeps our 21-box version.
 - [x] Triple Play: a five-alike is wild only once all three BoneSpin boxes are filled.
-
-Still open:
-
-- [ ] Where does BoneSpin live: games.bapstack.com/games/bonespin, its own address, or both? Code goes in the BoneSpin repo either way. Needed before the first deploy.
+- [x] BoneSpin lives at its own address, bonespin.bapstack.com (Prod), with Dev at dev.bonespin.bapstack.com. Code stays in the BoneSpin repo.
 
 ## Sources
 
