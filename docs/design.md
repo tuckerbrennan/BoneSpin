@@ -1,6 +1,6 @@
 # BoneSpin: game modes design
 
-Updated December 14, 2026 · Owner: Tucker · Steps 1 and 2 live (12 modes playable)
+Updated December 14, 2026 · Owner: Tucker · Steps 1 and 2 live (12 modes); step 3 built (16 modes)
 
 Live copies: [Claude doc](https://claude.ai/artifact/9P9Avus4Au2LFjkNb6HetT) · [Google Doc](https://docs.google.com/document/d/1Z8Xb1nVxmIfatISYaGZV3zC0Vf1TchpSRbV_FUVGB-U/edit)
 
@@ -11,7 +11,7 @@ BoneSpin is our five-dice roll-and-score game for BapStack Games, at bonespin.ba
 - **Name.** BoneSpin (Tucker, December 14, 2026). The five-of-a-kind box in Classic is also called BoneSpin.
 - **Trademarks.** The site never shows "Yahtzee", "Yatzy", "Kismet" or any Hasbro or Winning Moves product name, logo or rule text. Each mode gets our own name and our own rule wording. Folk games with no owner (Yacht, Generala, Balut, Yamb, Cheerio, Hooligan, Crag) keep their traditional names. The "Also known as" column below is for our reference only and never appears in the game.
 - **Kniffel** is the same game as Classic, so it isn't a separate mode.
-- **Status.** Steps 1 and 2 of the build order are done: the engine, bots and table, and 12 playable modes (Classic, Triple Play, Yacht, Nordic, Nordic in Order, Big Six, Generala, Golden Fifty, Colors, Balut, Cheerio, Crag), with tests. Both are live at bonespin.bapstack.com and dev.bonespin.bapstack.com. The other 8 modes show as "coming soon" in the dropdown. BoneSpin's code lives in its own repo, tuckerbrennan/bonespin, where this design is saved as docs/design.md. A copy is in Google Drive (BapStack Games folder).
+- **Status.** Steps 1 to 3 of the build order are done: the engine, bots and table, and 16 playable modes (all but Grab and Steal, Little Spin, Word Spin and Shared Roll), with tests. Steps 1 and 2 (12 modes) are live at bonespin.bapstack.com and dev.bonespin.bapstack.com; step 3 (Rainbow, Yamb, Hooligan, Power Up) is not deployed yet. The other 4 modes show as "coming soon" in the dropdown. BoneSpin's code lives in its own repo, tuckerbrennan/bonespin, where this design is saved as docs/design.md. A copy is in Google Drive (BapStack Games folder).
 
 ## Game modes
 
@@ -368,6 +368,7 @@ Decided (Tucker, December 14, 2026): the design is approved as written, and Bone
 - [x] Power Up, Grab and Steal, Little Spin, Word Spin and Shared Roll stay, with our own wording and art.
 - [x] Rainbow keeps our 21-box version.
 - [x] Triple Play: a five-alike is wild only once all three BoneSpin boxes are filled.
+- [ ] Step 3 readings to confirm (our choices where sources are thin): in Hooligan, rolling all five again instead of calling uses one of your three rolls. In Power Up, a Power face is kept automatically and gives the fourth roll, and Freeze and Power stay put that turn. In Yamb, (Max − Min) × Ones counts as 0 if Min is higher than Max; a turn with no legal box left (only Hand and Called boxes, no call made) writes zero in a Hand box; with six dice, Min takes your lowest five.
 - [x] BoneSpin lives at its own address, bonespin.bapstack.com (Prod), with Dev at dev.bonespin.bapstack.com. Code stays in the BoneSpin repo.
 
 ## Sources

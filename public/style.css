@@ -230,3 +230,26 @@ button { font: inherit; color: inherit; }
 .card-tabs .tab.on { color: var(--text); border-color: var(--yellow); }
 .card-tabs .tab.turn::before { content: "● "; color: var(--yellow); }
 .card-tabs .tab-score { margin-left: 6px; color: var(--yellow); font-variant-numeric: tabular-nums; }
+
+/* Power Up: the power die */
+.die.power {
+  background: linear-gradient(145deg, #7b5cff, #4a2fb8); color: #fff;
+  display: grid; grid-template: 1fr / 1fr; place-items: center; padding: 0;
+}
+.die.power .power-face { font-weight: 800; font-size: calc(var(--die) * 0.26); letter-spacing: 0.01em; }
+.die.power.blank { background: rgba(123, 92, 255, 0.18); }
+
+/* Hooligan: dice set aside for a call */
+.die.locked:disabled { opacity: 1; }
+.die.locked::after { content: "set aside"; white-space: nowrap; left: -8px; right: -8px; }
+
+/* Rainbow: the whole die takes its color */
+.die.f-red { background: #e0475b; --pip: #fff; }
+.die.f-blue { background: #3b7be0; --pip: #fff; }
+.die.f-green { background: #2fa36b; --pip: #fff; }
+.die.f-yellow { background: #f2c230; --pip: #2a2140; }
+.die.f-purple { background: #8f5bd6; --pip: #fff; }
+
+/* Calls (Yamb's Called column, Hooligan) */
+.card .pick.call { color: var(--cyan); border-color: var(--cyan); background: rgba(77, 214, 255, 0.08); font-size: 0.8rem; }
+.card td.called { box-shadow: inset 0 0 0 2px var(--cyan); }

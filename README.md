@@ -2,7 +2,7 @@
 
 BoneSpin is BapStack's five-dice roll-and-score game, with 20 game modes chosen from one dropdown. Classic is the default.
 
-Status: steps 1 and 2 are built: the rules engine, bots (Easy, Normal, Hard) and the table, for solo play or against up to 5 bots, in 12 modes: Classic, Triple Play, Yacht, Nordic, Nordic in Order, Big Six, Generala, Golden Fifty, Colors, Balut, Cheerio and Crag. The other 8 modes show as "coming soon".
+Status: steps 1 to 3 are built: the rules engine, bots (Easy, Normal, Hard) and the table, for solo play or against up to 5 bots, in 16 modes: Classic, Triple Play, Yacht, Nordic, Nordic in Order, Big Six, Generala, Golden Fifty, Colors, Rainbow, Balut, Yamb, Cheerio, Hooligan, Crag and Power Up. The 4 shared-board and word modes show as "coming soon".
 
 Live: https://bonespin.bapstack.com (Prod) and https://dev.bonespin.bapstack.com (Dev). The design, with every mode's rules and the build order, is in [docs/design.md](docs/design.md).
 
@@ -44,7 +44,7 @@ That uploads `public/` to both branches, the rule until BoneSpin has regular liv
 | `public/bot.js` | Bots. Hard looks ahead over the rolls left to pick which dice to keep; Normal adds noise; Easy chases its most common number. |
 | `public/local.js` | Runs a game in the browser, with bots at a human pace (or fast). |
 | `public/main.js`, `index.html`, `style.css` | Start menu, dice tray, scorecard and panels. |
-| `test/` | Rules tests (`engine`, `modes`) and bot games for every mode (`sim`, about 1½ minutes). |
+| `test/` | Rules tests (`engine`, `modes`, `step3`) and bot games for every mode (`sim`, a few minutes). |
 
 Keys: Space or R rolls, 1 to 5 keep or release a die.
 

@@ -9,6 +9,10 @@ import { generala, goldenFifty } from "./generala.js";
 import { colors } from "./colors.js";
 import { balut } from "./balut.js";
 import { cheerio, crag } from "./small.js";
+import { rainbow } from "./rainbow.js";
+import { yamb } from "./yamb.js";
+import { hooligan } from "./hooligan.js";
+import { powerUp } from "./powerup.js";
 
 export const MODES = [
   { id: "classic", name: "Classic", mode: classic },
@@ -20,13 +24,13 @@ export const MODES = [
   { id: "generala", name: "Generala", mode: generala },
   { id: "golden-fifty", name: "Golden Fifty", mode: goldenFifty },
   { id: "colors", name: "Colors", mode: colors },
-  { id: "rainbow", name: "Rainbow" },
+  { id: "rainbow", name: "Rainbow", mode: rainbow },
   { id: "balut", name: "Balut", mode: balut },
-  { id: "yamb", name: "Yamb" },
+  { id: "yamb", name: "Yamb", mode: yamb },
   { id: "cheerio", name: "Cheerio", mode: cheerio },
-  { id: "hooligan", name: "Hooligan" },
+  { id: "hooligan", name: "Hooligan", mode: hooligan },
   { id: "crag", name: "Crag", mode: crag },
-  { id: "power-up", name: "Power Up" },
+  { id: "power-up", name: "Power Up", mode: powerUp },
   { id: "grab-steal", name: "Grab and Steal" },
   { id: "little-spin", name: "Little Spin (kids)" },
   { id: "word-spin", name: "Word Spin" },

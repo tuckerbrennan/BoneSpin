@@ -1,5 +1,8 @@
 // BoneSpin page: start menu, dice tray, scorecard, panels.
-import { optionsFor, totals, standings, hasRolled, isFiveAlike, rollsAvailable, columnsOf, cellId, boxesOf, pointsOf } from "./engine.js";
+import {
+  optionsFor, totals, standings, hasRolled, isFiveAlike, rollsAvailable, columnsOf, cellId, boxesOf, pointsOf,
+  bonusTarget, callable, mustCall, POWER, POWER_HELP,
+} from "./engine.js";
 import { MODES, modeById } from "./modes/index.js";
 import { LocalGame } from "./local.js";
 
@@ -87,10 +90,10 @@ let lastOptions = null;
 function newGame(opts) {
   if (game) game.destroy();
   lastOptions = opts;
-  mode = opts.mode;
   fresh = null;
   viewing = null;
   game = new LocalGame(opts);
+  mode = game.mode;              // with settings applied (Yamb's dice and columns)
   game.subscribe(onChange);
   closePanel();
   render(game.g, { type: "start" });
@@ -160,7 +163,7 @@ const ncolsOf = () => columnsOf(mode).length;
 const cellName = (id) => {
   const c = game.g.cells.find((x) => x.id === id);
   const col = columnsOf(mode)[c.col];
-  return c.box.name + (ncolsOf() > 1 ? ` (column ${col.label || c.col + 1})` : "");
+  return c.box.name + (ncolsOf() > 1 ? ` (${col.name || "column " + (col.label || c.col + 1)})` : "");
 };
 let viewing = null;   // whose card a many-column mode shows; null = follow the turn
 
@@ -168,8 +171,13 @@ function onChange(g, ev) {
   if (ev.type === "fill") {
     fresh = { player: ev.player, box: ev.box };
     const who = g.players[ev.player];
-    toast(`${who.bot ? who.name : "You"}: ${ev.score} in ${cellName(ev.box)}${ev.extra ? ` +${ev.extra} extra BoneSpin!` : ""}${ev.instantWin ? " Served on the first roll: instant win!" : ""}`);
-    if (g.turn === 0) viewing = null;
+    const tail = ev.second ? (who.bot ? " Double: one more box." : " Double! Pick a second box.") : "";
+    toast(`${who.bot ? who.name : "You"}: ${ev.score} in ${cellName(ev.box)}${ev.extra ? ` +${ev.extra} extra BoneSpin!` : ""}${ev.instantWin ? " Served on the first roll: instant win!" : ""}${tail}`);
+    if (g.turn === 0 && !ev.second) viewing = null;
+  }
+  if (ev.type === "call") {
+    const who = g.players[ev.player];
+    toast(`${who.bot ? who.name + " calls" : "You call"} ${cellName(ev.cell)}.`);
   }
   render(g, ev);
   if (ev.type === "fill" && g.status === "over") setTimeout(() => gameOverPanel(g), ev.instantWin ? 1600 : 900);
@@ -177,8 +185,7 @@ function onChange(g, ev) {
 
 function render(g, ev = {}) {
   $("mode-chip").textContent = mode.name;
-  const turns = g.cells.length;
-  $("round").textContent = g.status === "over" ? "Game over" : `Turn ${g.round} of ${turns}`;
+  $("round").textContent = g.status === "over" ? "Game over" : mode.powerDie ? `Turn ${g.round}` : `Turn ${g.round} of ${g.cells.length}`;
   renderStatus(g);
   renderDice(g, ev);
   renderCard(g);
@@ -201,17 +208,32 @@ function renderStatus(g) {
   }
   const avail = rollsAvailable(g, mode);
   if (!mine) {
-    s.replaceChildren(el("strong", {}, p.name), hasRolled(g) ? ` is rolling (${avail} left)…` : " is up next…");
+    s.replaceChildren(el("strong", {}, p.name), g.secondFill ? " is picking a second box…" : hasRolled(g) ? ` is rolling (${avail} left)…` : " is up next…");
     return;
   }
   if (!hasRolled(g)) { s.replaceChildren(el("strong", {}, "Your turn."), " Roll the dice." + savedNote(p) + orderNote(g)); return; }
+  if (g.secondFill) { s.replaceChildren(el("strong", {}, "Double!"), " Pick a second box for the same dice (×2)."); return; }
+  const power = powerNote(g);
+  if (mustCall(g, mode)) {
+    s.replaceChildren(el("strong", {}, mode.call === "any" ? "Call a box" : "Call a row"),
+      mode.call === "any" ? " (tap Call), or roll all five again." : ": every turn is called now. Tap Call on a row." );
+    return;
+  }
+  const calledNote = g.called ? ` Called: ${cellName(g.called)}.` : callable(g, mode).length ? " You can call a row in the Call column now." : "";
   const wildNote = wildMessage(g);
-  if (avail > 0) s.replaceChildren(el("strong", {}, wildNote || "Tap dice to keep them,"), (wildNote ? " Or roll again." : " roll again, or pick a box.") + orderNote(g));
-  else s.replaceChildren(el("strong", {}, wildNote || "Pick a box to score."), orderNote(g));
+  if (avail > 0) s.replaceChildren(el("strong", {}, wildNote || (g.locked.some(Boolean) ? "Matches are set aside." : "Tap dice to keep them,")),
+    (wildNote ? " Or roll again." : g.locked.some(Boolean) ? " Roll again, or score now." : " roll again, or pick a box.") + calledNote + orderNote(g) + power);
+  else s.replaceChildren(el("strong", {}, wildNote || "Pick a box to score."), calledNote + orderNote(g) + power);
+}
+
+function powerNote(g) {
+  if (!g.power || !g.power.face) return "";
+  return ` Power die: ${POWER[g.power.face]}. ${POWER_HELP[g.power.face]}`;
 }
 
 function orderNote(g) {
-  if (!columnsOf(mode).some((c) => c.order)) return "";
+  const cols = columnsOf(mode);
+  if (cols.length !== 1 || !cols[0].order) return "";
   const p = g.players[g.turn];
   const next = g.cells.find((c) => p.card[c.id] === null);
   return next ? ` This turn goes in ${next.box.name}.` : "";
@@ -236,39 +258,58 @@ function renderDice(g, ev) {
   const mine = g.status === "playing" && !g.players[g.turn].bot;
   const rolled = hasRolled(g);
   const avail = rollsAvailable(g, mode);
+  const blocked = mustCall(g, mode);
+  const count = mode.dice + (g.power ? 1 : 0);
   const tray = $("dice");
-  if (tray.children.length !== mode.dice) {
-    tray.replaceChildren(...Array.from({ length: mode.dice }, (_, i) => el("button", { class: "die", type: "button", onclick: () => game.toggle(i) })));
+  if (tray.children.length !== count) {
+    tray.replaceChildren(...Array.from({ length: count }, (_, i) => el("button", { class: "die", type: "button", onclick: () => game.toggle(i) })));
   }
-  tray.dataset.count = mode.dice;
+  tray.dataset.count = count;
   [...tray.children].forEach((b, i) => {
-    const v = g.dice[i];
-    const color = v && mode.faceColor ? " c-" + mode.faceColor(v) : "";
-    b.className = "die" + (v ? "" : " blank") + (g.held[i] && v ? " held" : "") + color;
-    b.replaceChildren(...(v ? PIPS[v].map((n) => el("span", { class: "pip p" + n })) : []));
-    b.disabled = !mine || !rolled || avail === 0;
-    b.setAttribute("aria-label", v ? `Die ${i + 1}: ${v}${color ? " " + mode.faceColor(v) : ""}${g.held[i] ? ", kept" : ""}` : `Die ${i + 1}: not rolled`);
-    b.setAttribute("aria-pressed", g.held[i] && v ? "true" : "false");
-    if (ev.type === "roll" && ev.rolled[i] && !reduceMotion.matches) {
-      b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake");
+    const shake = () => {
+      if (ev.type === "roll" && ev.rolled && ev.rolled[i] && !reduceMotion.matches) { b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
+    };
+    if (i === mode.dice) {                         // the power die
+      const f = g.power.face;
+      b.className = "die power" + (f ? "" : " blank") + (g.power.held && f ? " held" : "") + (g.power.locked ? " locked" : "");
+      b.replaceChildren(f ? el("span", { class: "power-face" }, POWER[f]) : "");
+      b.disabled = !mine || !rolled || avail === 0 || blocked || g.power.locked;
+      b.title = f ? POWER_HELP[f] : "The power die";
+      b.setAttribute("aria-label", f ? `Power die: ${POWER[f]}${g.power.held ? ", kept" : ""}` : "Power die: not rolled");
+      b.setAttribute("aria-pressed", g.power.held && f ? "true" : "false");
+      shake();
+      return;
     }
+    const v = g.dice[i];
+    const color = v && mode.faceColor ? mode.faceColor(v, i) : "";
+    b.className = "die" + (v ? "" : " blank") + (g.held[i] && v ? " held" : "") + (g.locked[i] ? " locked" : "")
+      + (color ? (mode.colorStyle === "face" ? " f-" : " c-") + color : "");
+    b.replaceChildren(...(v ? PIPS[v].map((n) => el("span", { class: "pip p" + n })) : []));
+    b.disabled = !mine || !rolled || avail === 0 || blocked || g.locked[i];
+    b.setAttribute("aria-label", v ? `Die ${i + 1}: ${v}${color ? " " + color : ""}${g.locked[i] ? ", set aside" : g.held[i] ? ", kept" : ""}` : `Die ${i + 1}: not rolled`);
+    b.setAttribute("aria-pressed", g.held[i] && v ? "true" : "false");
+    shake();
   });
   const btn = $("roll");
-  btn.disabled = !mine || avail === 0;
+  const yambBlocked = blocked && mode.call !== "any";
+  btn.disabled = !mine || avail === 0 || yambBlocked;
   const usingSaved = mode.bank && g.rollsLeft === 0 && avail > 0;
-  btn.replaceChildren(g.status === "over" ? "Game over" : !rolled ? "Roll" : avail ? (usingSaved ? "Use a saved roll" : "Roll again") : "No rolls left",
-    g.status === "playing" && rolled && avail ? el("span", { class: "left" }, `(${avail})`) : "");
+  const label = g.status === "over" ? "Game over" : !rolled ? "Roll" : g.secondFill ? "Pick a box" : yambBlocked ? "Call a row first"
+    : avail === 0 ? "No rolls left" : blocked ? "Roll all again" : g.tallied ? "Roll all five" : usingSaved ? "Use a saved roll" : "Roll again";
+  btn.replaceChildren(label, g.status === "playing" && rolled && avail && !yambBlocked ? el("span", { class: "left" }, `(${avail})`) : "");
 }
 
 // One-column modes show every player side by side. Modes with several
-// columns (Triple Play, Balut) show one player's card, with tabs to switch.
+// columns (Triple Play, Balut, Yamb) show one player's card, with tabs to switch.
 function renderCard(g) {
   const n = g.players.length;
   const cols = columnsOf(mode);
   const multi = cols.length > 1;
   const cur = g.status === "playing" ? g.turn : -1;
-  const me = g.players[0];
-  const picking = cur === 0 && hasRolled(g);
+  const mine = cur === 0;
+  const picking = mine && hasRolled(g);
+  const calls = picking ? new Set(callable(g, mode)) : new Set();
+  const blocked = picking && mustCall(g, mode);
   const opts = picking ? optionsFor(g, mode) : [];
   const allowed = opts.filter((o) => o.allowed);
   const bestScore = allowed.length ? Math.max(...allowed.map((o) => o.score)) : -1;
@@ -277,7 +318,7 @@ function renderCard(g) {
 
   // The table's data columns: { player, col, label, active }.
   const dcols = multi
-    ? cols.map((c, ci) => ({ player: view, col: ci, label: c.label || String(ci + 1), active: view === cur }))
+    ? cols.map((c, ci) => ({ player: view, col: ci, label: c.label || String(ci + 1), title: c.name, active: view === cur }))
     : g.players.map((p, i) => ({ player: i, col: 0, label: i === 0 ? (n > 1 ? "You" : p.name) : p.name, title: p.bot ? p.name + " (bot, " + p.bot.skill + ")" : p.name, active: i === cur }));
 
   const head = el("tr", {}, el("th", { scope: "col" }, el("span", { class: "sr" }, "Box")),
@@ -288,9 +329,11 @@ function renderCard(g) {
     dcols.map((d) => {
       const id = cellId(b.id, d.col, cols.length);
       const v = g.players[d.player].card[id];
-      const td = el("td", { class: (d.active ? "active-col" : "") + (fresh && fresh.player === d.player && fresh.box === id ? " fresh" : "") });
+      const td = el("td", { class: (d.active ? "active-col" : "") + (fresh && fresh.player === d.player && fresh.box === id ? " fresh" : "") + (d.active && g.called === id ? " called" : "") });
       if (v !== null) td.textContent = String(v);
-      else if (d.player === 0 && picking) {
+      else if (d.player === 0 && calls.has(id) && (blocked || cols[d.col].order === "called")) {
+        td.append(el("button", { class: "pick call", type: "button", "aria-label": `Call ${cellName(id)}`, onclick: () => game.call(id) }, "Call"));
+      } else if (d.player === 0 && picking && !blocked) {
         const o = opts.find((x) => x.id === id);
         td.append(el("button", {
           class: "pick" + (o.score === 0 ? " zero" : "") + (o.allowed && o.score === bestScore && o.score > 0 ? " best" : ""),
@@ -303,20 +346,24 @@ function renderCard(g) {
     }));
 
   const colTot = (d) => tot[d.player].columns[d.col];
-  const sumRow = (label, cls, fn) => el("tr", { class: cls },
-    el("th", { scope: "row" }, label), dcols.map((d) => el("td", { class: d.active ? "active-col" : "" }, fn(colTot(d), d))));
+  const sumRow = (label, cls, fn, title) => el("tr", { class: cls },
+    el("th", { scope: "row", title }, label), dcols.map((d) => el("td", { class: d.active ? "active-col" : "" }, fn(colTot(d), d))));
 
-  const ub = mode.upperBonus;
-  const target = ub ? ub.threshold ?? ub.steps[0][0] : 0;
+  const ub = mode.upperBonus, cb = mode.colorBonus;
   const boxes = boxesOf(mode, g.settings);
-  const upperBoxes = boxes.filter((b) => b.section === "upper");
-  const lowerBoxes = boxes.filter((b) => b.section !== "upper");
-  const upperDone = (d) => upperBoxes.every((b) => g.players[d.player].card[cellId(b.id, d.col, cols.length)] !== null);
+  const of = (sec) => boxes.filter((b) => (sec === "lower" ? !["upper", "color", "middle"].includes(b.section) : b.section === sec));
+  const upperBoxes = of("upper"), colorBoxes = of("color"), middleBoxes = of("middle"), lowerBoxes = of("lower");
+  const done = (list, d) => list.every((b) => g.players[d.player].card[cellId(b.id, d.col, cols.length)] !== null);
   const fa = mode.fiveAlike;
   const rows = [
     ...upperBoxes.map(boxRow),
-    ub || lowerBoxes.length ? sumRow("Numbers", "sum", (t) => ub ? `${t.upper}/${target}` : String(t.upper)) : null,
-    ub ? sumRow("Bonus", "sum", (t, d) => t.bonus ? `+${t.bonus}` : upperDone(d) ? "0" : "") : null,
+    ub || lowerBoxes.length ? sumRow("Numbers", "sum", (t) => ub ? `${t.upper}/${bonusTarget(ub)}` : String(t.upper)) : null,
+    ub ? sumRow("Bonus", "sum", (t, d) => t.bonus ? `+${t.bonus}` : done(upperBoxes, d) ? "0" : "") : null,
+    ...colorBoxes.map(boxRow),
+    colorBoxes.length ? sumRow("Colors", "sum", (t) => cb ? `${t.color}/${bonusTarget(cb)}` : String(t.color)) : null,
+    cb ? sumRow("Color bonus", "sum", (t, d) => t.colorBonus ? `+${t.colorBonus}` : done(colorBoxes, d) ? "0" : "") : null,
+    ...middleBoxes.map(boxRow),
+    middleBoxes.length ? sumRow("Middle", "sum", (t, d) => (done(middleBoxes, d) && g.players[d.player].card[cellId("ones", d.col, cols.length)] !== null ? String(t.middle) : ""), "(Max − Min) × Ones") : null,
     ...lowerBoxes.map(boxRow),
     fa && fa.extra && g.settings.extraBonus !== "off" ? sumRow("Extra BoneSpin", "sum", (t) => t.extra ? `+${t.extra}` : "") : null,
     sumRow(multi ? "Column total" : "Total", "total", (t) => String(t.total)),
@@ -366,7 +413,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("overlay").hidden && game) { closePanel(); return; }
   if (!$("overlay").hidden || !game || e.target.closest("input, select")) return;
   if (e.key === " " || e.key === "r") { e.preventDefault(); game.roll(); }
-  else if (/^[1-6]$/.test(e.key)) game.toggle(Number(e.key) - 1);
+  else if (/^[1-7]$/.test(e.key)) game.toggle(Number(e.key) - 1);
 });
 
 startMenu();
