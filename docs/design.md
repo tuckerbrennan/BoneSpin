@@ -342,6 +342,15 @@ BoneSpin uses the same player accounts as TileDrop, keeps every finished game, a
 - Short term: alongside TileDrop's game server on the Lightsail instance, which already runs sign-in and rooms.
 - Planned: the same AWS backend TileDrop is moving to (API Gateway WebSocket, Lambda, DynamoDB, Cognito in us-east-2), with tables for games, ratings and leaderboards shared by both games and keyed by game.
 
+## Environments
+
+BoneSpin has two environments, Development and Production, and no Test environment (Tucker, December 14, 2026).
+
+- **Development (Dev):** every change goes here first, for Tucker to try on phone and desktop. It has its own address and its own game history, ratings and leaderboards, so test games never touch real players' numbers.
+- **Production (Prod):** the public game. Changes go to Prod only when Tucker asks, after he has checked them on Dev.
+- Both use the shared BapStack Games sign-in (one account pool), with each environment's address added to the sign-in callback list.
+- Hosting follows the games site: AWS Amplify in us-east-2 with one Dev branch and one Prod branch, and the game server split the same way once online play is built.
+
 ## Build order and open questions
 
 Proposed build order once Tucker says go, each step playable on Dev before the next:
