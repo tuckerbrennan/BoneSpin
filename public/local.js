@@ -1,26 +1,53 @@
 // Runs a BoneSpin game in the browser: you plus 0 to 5 bots.
 // subscribe(cb) gets (game, event) after every change.
-import { createGame, roll, setHeld, fill, call, fairRandom, resolveMode } from "./engine.js";
+import { createGame, roll, setHeld, fill, call, fairRandom, resolveMode, exportGame, importGame } from "./engine.js";
 import { botStep } from "./bot.js";
 
 const BOT_NAMES = ["Ada", "Bix", "Cleo", "Dot", "Ezra", "Fig", "Gus", "Hana", "Ivo", "Juno"];
 
+const SAVE = "bs.localGame";
+
+// The game in progress on this device, saved after every move so it survives
+// a refresh, an app switch or a reboot: { opts, game } or null.
+export function savedLocalGame() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE) || "null");
+    return s && s.game && s.game.status === "playing" ? s : null;
+  } catch { return null; }
+}
+export function clearLocalGame() { try { localStorage.removeItem(SAVE); } catch { /* private mode */ } }
+
 export class LocalGame {
-  constructor({ mode, name = "You", opponents = 1, skill = "normal", fast = false, settings = {} }) {
+  // saved: the `game` from savedLocalGame() to carry on with.
+  constructor({ mode, name = "You", opponents = 1, skill = "normal", fast = false, settings = {} }, saved = null) {
     this.mode = resolveMode(mode, settings);   // settings can change the dice or columns (Yamb)
     this.fast = fast;
-    const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
-    const players = [{ id: "you", name }].concat(Array.from({ length: opponents }, (_, i) =>
-      ({ id: "bot" + i, name: names[i], bot: { skill } })));
-    this.g = createGame({ mode: this.mode, players, settings, rand: fairRandom() });
+    this.me = 0;
+    this.opts = { modeId: mode.id, name, opponents, skill, fast, settings };
+    if (saved) this.g = importGame(saved, this.mode, fairRandom());
+    else {
+      const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
+      const players = [{ id: "you", name }].concat(Array.from({ length: opponents }, (_, i) =>
+        ({ id: "bot" + i, name: names[i], bot: { skill } })));
+      this.g = createGame({ mode: this.mode, players, settings, rand: fairRandom() });
+    }
     this.subs = [];
     this.alive = true;
     this.botRunning = false;
-    queueMicrotask(() => this.afterChange({ type: "start" }));
+    queueMicrotask(() => this.afterChange({ type: saved ? "sync" : "start" }));
   }
 
   subscribe(cb) { this.subs.push(cb); }
-  emit(event) { for (const cb of this.subs) cb(this.g, event); }
+  emit(event) {
+    if (this.alive) this.save();
+    for (const cb of this.subs) cb(this.g, event);
+  }
+  save() {
+    try {
+      if (this.g.status === "playing") localStorage.setItem(SAVE, JSON.stringify({ opts: this.opts, game: exportGame(this.g), at: Date.now() }));
+      else localStorage.removeItem(SAVE);
+    } catch { /* private mode or full: the game just won't be saved */ }
+  }
   isMyTurn() { return this.g.status === "playing" && !this.g.players[this.g.turn].bot; }
 
   // ----- Your actions -----
