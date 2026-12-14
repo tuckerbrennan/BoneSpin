@@ -1,10 +1,13 @@
 // Rules tests for the engine and Classic mode: node --test test/
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame, options, extraBonusFor, totals, roll, setHeld, fill, standings, seededRandom } from "../public/engine.js";
+import { createGame, options as rawOptions, cellsOf, totals, roll, setHeld, fill, standings, seededRandom } from "../public/engine.js";
 import { classic } from "../public/modes/classic.js";
 
 const S = { wildRule: "forced", extraBonus: "on" };
+const CELLS = cellsOf(classic, S);
+const options = (card, dice, mode, settings) => rawOptions(CELLS, card, dice, mode, settings);
+const extraBonusFor = (card, dice, mode, settings) => Math.max(0, ...options(card, dice, mode, settings).map((o) => o.extra));
 const emptyCard = () => Object.fromEntries(classic.boxes.map((b) => [b.id, null]));
 const scoreOf = (dice, box, card = emptyCard(), settings = S) =>
   options(card, dice, classic, settings).find((o) => o.id === box).score;
@@ -47,10 +50,11 @@ test("BoneSpin and Anything", () => {
 });
 
 test("number bonus at 63", () => {
-  const p = { card: { ...emptyCard(), ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18 }, extra: 0 };
-  assert.deepEqual(totals(p, classic), { upper: 63, bonus: 35, lower: 0, extra: 0, total: 98 });
+  const p = { card: { ...emptyCard(), ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18 }, extra: [0] };
+  const t = totals(p, classic, CELLS);
+  assert.deepEqual([t.upper, t.bonus, t.lower, t.extra, t.total], [63, 35, 0, 0, 98]);
   p.card.ones = 2;
-  assert.equal(totals(p, classic).bonus, 0);
+  assert.equal(totals(p, classic, CELLS).bonus, 0);
 });
 
 test("wild five-alike, forced: number box first", () => {

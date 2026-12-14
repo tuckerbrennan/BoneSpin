@@ -1,6 +1,6 @@
 # BoneSpin: game modes design
 
-Updated December 14, 2026 · Owner: Tucker · Step 1 (Classic) built, not deployed
+Updated December 14, 2026 · Owner: Tucker · Steps 1 and 2 built (12 modes playable)
 
 Live copies: [Claude doc](https://claude.ai/artifact/9P9Avus4Au2LFjkNb6HetT) · [Google Doc](https://docs.google.com/document/d/1Z8Xb1nVxmIfatISYaGZV3zC0Vf1TchpSRbV_FUVGB-U/edit)
 
@@ -11,7 +11,7 @@ BoneSpin is our five-dice roll-and-score game for BapStack Games, at bonespin.ba
 - **Name.** BoneSpin (Tucker, December 14, 2026). The five-of-a-kind box in Classic is also called BoneSpin.
 - **Trademarks.** The site never shows "Yahtzee", "Yatzy", "Kismet" or any Hasbro or Winning Moves product name, logo or rule text. Each mode gets our own name and our own rule wording. Folk games with no owner (Yacht, Generala, Balut, Yamb, Cheerio, Hooligan, Crag) keep their traditional names. The "Also known as" column below is for our reference only and never appears in the game.
 - **Kniffel** is the same game as Classic, so it isn't a separate mode.
-- **Status.** Step 1 of the build order is done: the engine, Classic, bots and the table, playable in the browser with tests. It isn't deployed yet, and the other 19 modes show as "coming soon" in the dropdown. BoneSpin's code lives in its own repo, tuckerbrennan/bonespin, where this design is saved as docs/design.md. A copy is in Google Drive (BapStack Games folder).
+- **Status.** Steps 1 and 2 of the build order are done: the engine, bots and table, and 12 playable modes (Classic, Triple Play, Yacht, Nordic, Nordic in Order, Big Six, Generala, Golden Fifty, Colors, Balut, Cheerio, Crag), with tests. Step 1 is live at bonespin.bapstack.com; step 2 is not deployed yet. The other 8 modes show as "coming soon" in the dropdown. BoneSpin's code lives in its own repo, tuckerbrennan/bonespin, where this design is saved as docs/design.md. A copy is in Google Drive (BapStack Games folder).
 
 ## Game modes
 

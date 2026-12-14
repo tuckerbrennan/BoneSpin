@@ -1,5 +1,5 @@
 // BoneSpin page: start menu, dice tray, scorecard, panels.
-import { options, totals, standings, hasRolled, extraBonusFor, isFiveAlike } from "./engine.js";
+import { optionsFor, totals, standings, hasRolled, isFiveAlike, rollsAvailable, columnsOf, cellId, boxesOf, pointsOf } from "./engine.js";
 import { MODES, modeById } from "./modes/index.js";
 import { LocalGame } from "./local.js";
 
@@ -89,6 +89,7 @@ function newGame(opts) {
   lastOptions = opts;
   mode = opts.mode;
   fresh = null;
+  viewing = null;
   game = new LocalGame(opts);
   game.subscribe(onChange);
   closePanel();
@@ -131,6 +132,7 @@ function gameOverPanel(g) {
   const rows = standings(g, mode);
   const me = rows.find((r) => r.index === 0);
   const solo = g.players.length === 1;
+  const hasPoints = me.points !== null;
   const title = solo ? `You scored ${me.total}` : me.place === 1 ? (rows.filter((r) => r.place === 1).length > 1 ? "A tie for first!" : "You win!") : `${rows[0].name} wins`;
   const best = Number(store.get("best." + mode.id, "0"));
   if (me.total > best) store.set("best." + mode.id, me.total);
@@ -138,10 +140,12 @@ function gameOverPanel(g) {
     el("h2", { id: "panel-title" }, title),
     el("p", {}, me.total > best && best > 0 ? `A new personal best in ${mode.name} (was ${best}).` : best ? `Your best in ${mode.name}: ${Math.max(best, me.total)}.` : `${mode.name}, ${g.players.length} player${solo ? "" : "s"}.`),
     el("table", {},
-      el("thead", {}, el("tr", {}, el("th", {}, "#"), el("th", {}, "Player"), el("th", { class: "num" }, "Bonus"), el("th", { class: "num" }, "Total"))),
+      el("thead", {}, el("tr", {}, el("th", {}, "#"), el("th", {}, "Player"), el("th", { class: "num" }, "Bonus"), el("th", { class: "num" }, "Total"),
+        hasPoints ? el("th", { class: "num" }, "Points") : null)),
       el("tbody", {}, rows.map((r) => el("tr", { class: r.place === 1 ? "win" : "" },
-        el("td", {}, String(r.place)), el("td", {}, r.name),
-        el("td", { class: "num" }, String(r.bonus + r.extra)), el("td", { class: "num" }, String(r.total)))))),
+        el("td", {}, String(r.place)), el("td", {}, r.name + (r.instant ? " (served five-alike)" : "")),
+        el("td", { class: "num" }, String(r.bonus + r.extra)), el("td", { class: "num" }, String(r.total)),
+        hasPoints ? el("td", { class: "num" }, String(r.points)) : null)))),
     el("div", { class: "stack" },
       el("button", { class: "btn primary", type: "button", onclick: () => newGame(lastOptions) }, "Play again"),
       el("button", { class: "btn", type: "button", onclick: startMenu }, "Change settings"),
@@ -152,23 +156,36 @@ function gameOverPanel(g) {
 
 // ---------- Rendering ----------
 
+const ncolsOf = () => columnsOf(mode).length;
+const cellName = (id) => {
+  const c = game.g.cells.find((x) => x.id === id);
+  const col = columnsOf(mode)[c.col];
+  return c.box.name + (ncolsOf() > 1 ? ` (column ${col.label || c.col + 1})` : "");
+};
+let viewing = null;   // whose card a many-column mode shows; null = follow the turn
+
 function onChange(g, ev) {
   if (ev.type === "fill") {
     fresh = { player: ev.player, box: ev.box };
     const who = g.players[ev.player];
-    const boxName = mode.boxes.find((b) => b.id === ev.box).name;
-    toast(`${who.bot ? who.name : "You"}: ${ev.score} in ${boxName}${ev.extra ? ` +${ev.extra} extra BoneSpin!` : ""}`);
+    toast(`${who.bot ? who.name : "You"}: ${ev.score} in ${cellName(ev.box)}${ev.extra ? ` +${ev.extra} extra BoneSpin!` : ""}${ev.instantWin ? " Served on the first roll: instant win!" : ""}`);
+    if (g.turn === 0) viewing = null;
   }
   render(g, ev);
-  if (ev.type === "fill" && g.status === "over") setTimeout(() => gameOverPanel(g), 900);
+  if (ev.type === "fill" && g.status === "over") setTimeout(() => gameOverPanel(g), ev.instantWin ? 1600 : 900);
 }
 
 function render(g, ev = {}) {
   $("mode-chip").textContent = mode.name;
-  $("round").textContent = g.status === "over" ? "Game over" : `Turn ${g.round} of ${mode.boxes.length}`;
+  const turns = g.cells.length;
+  $("round").textContent = g.status === "over" ? "Game over" : `Turn ${g.round} of ${turns}`;
   renderStatus(g);
   renderDice(g, ev);
   renderCard(g);
+}
+
+function savedNote(p) {
+  return mode.bank && p.banked ? ` ${p.banked} saved roll${p.banked === 1 ? "" : "s"}.` : "";
 }
 
 function renderStatus(g) {
@@ -178,106 +195,157 @@ function renderStatus(g) {
   s.classList.toggle("mine", mine);
   if (g.status === "over") {
     const top = standings(g, mode)[0];
-    s.replaceChildren("Game over. ", el("strong", {}, g.players.length === 1 ? `You scored ${top.total}.` : `${top.name} wins with ${top.total}.`));
+    const how = top.instant ? " with a served five-alike" : top.points !== null ? ` with ${top.points} points` : ` with ${top.total}`;
+    s.replaceChildren("Game over. ", el("strong", {}, g.players.length === 1 ? (top.points !== null ? `You scored ${top.total} (${top.points} points).` : `You scored ${top.total}.`) : `${top.name} wins${how}.`));
     return;
   }
+  const avail = rollsAvailable(g, mode);
   if (!mine) {
-    s.replaceChildren(el("strong", {}, p.name), hasRolled(g, mode) ? ` is rolling (${g.rollsLeft} left)…` : " is up next…");
+    s.replaceChildren(el("strong", {}, p.name), hasRolled(g) ? ` is rolling (${avail} left)…` : " is up next…");
     return;
   }
-  if (!hasRolled(g, mode)) { s.replaceChildren(el("strong", {}, "Your turn."), " Roll the dice."); return; }
+  if (!hasRolled(g)) { s.replaceChildren(el("strong", {}, "Your turn."), " Roll the dice." + savedNote(p) + orderNote(g)); return; }
   const wildNote = wildMessage(g);
-  if (g.rollsLeft > 0) s.replaceChildren(el("strong", {}, wildNote || "Tap dice to keep them,"), wildNote ? " Or roll again." : " roll again, or pick a box.");
-  else s.replaceChildren(el("strong", {}, wildNote || "Pick a box to score."));
+  if (avail > 0) s.replaceChildren(el("strong", {}, wildNote || "Tap dice to keep them,"), (wildNote ? " Or roll again." : " roll again, or pick a box.") + orderNote(g));
+  else s.replaceChildren(el("strong", {}, wildNote || "Pick a box to score."), orderNote(g));
+}
+
+function orderNote(g) {
+  if (!columnsOf(mode).some((c) => c.order)) return "";
+  const p = g.players[g.turn];
+  const next = g.cells.find((c) => p.card[c.id] === null);
+  return next ? ` This turn goes in ${next.box.name}.` : "";
 }
 
 function wildMessage(g) {
-  const p = g.players[g.turn];
   const fa = mode.fiveAlike;
-  if (!fa || !isFiveAlike(g.dice) || p.card[fa.box] === null) return "";
-  const extra = extraBonusFor(p.card, g.dice, mode, g.settings);
-  const allowed = options(p.card, g.dice, mode, g.settings).filter((o) => o.allowed);
+  if (!fa || !fa.wild || !isFiveAlike(g.dice)) return "";
+  const p = g.players[g.turn];
+  if (g.cells.some((c) => c.box.id === fa.box && p.card[c.id] === null)) return "";
+  const opts = optionsFor(g, mode);
+  const allowed = opts.filter((o) => o.allowed);
+  const extra = Math.max(0, ...opts.map((o) => o.extra));
   const where = g.settings.wildRule === "free" ? "It can go in any box"
-    : allowed.length === 1 ? `It goes in ${mode.boxes.find((b) => b.id === allowed[0].id).name}`
+    : allowed.length === 1 ? `It goes in ${cellName(allowed[0].id)}`
+    : allowed.every((o) => o.cell.box.section === "upper") ? "It goes in a number box"
     : "It's wild in the boxes from Trio down";
   return `Five alike${extra ? `: +${extra} extra BoneSpin!` : "!"} ${where}.`;
 }
 
 function renderDice(g, ev) {
   const mine = g.status === "playing" && !g.players[g.turn].bot;
-  const rolled = hasRolled(g, mode);
+  const rolled = hasRolled(g);
+  const avail = rollsAvailable(g, mode);
   const tray = $("dice");
   if (tray.children.length !== mode.dice) {
     tray.replaceChildren(...Array.from({ length: mode.dice }, (_, i) => el("button", { class: "die", type: "button", onclick: () => game.toggle(i) })));
   }
+  tray.dataset.count = mode.dice;
   [...tray.children].forEach((b, i) => {
     const v = g.dice[i];
-    b.className = "die" + (v ? "" : " blank") + (g.held[i] && v ? " held" : "");
+    const color = v && mode.faceColor ? " c-" + mode.faceColor(v) : "";
+    b.className = "die" + (v ? "" : " blank") + (g.held[i] && v ? " held" : "") + color;
     b.replaceChildren(...(v ? PIPS[v].map((n) => el("span", { class: "pip p" + n })) : []));
-    b.disabled = !mine || !rolled || g.rollsLeft === 0;
-    b.setAttribute("aria-label", v ? `Die ${i + 1}: ${v}${g.held[i] ? ", kept" : ""}` : `Die ${i + 1}: not rolled`);
+    b.disabled = !mine || !rolled || avail === 0;
+    b.setAttribute("aria-label", v ? `Die ${i + 1}: ${v}${color ? " " + mode.faceColor(v) : ""}${g.held[i] ? ", kept" : ""}` : `Die ${i + 1}: not rolled`);
     b.setAttribute("aria-pressed", g.held[i] && v ? "true" : "false");
     if (ev.type === "roll" && ev.rolled[i] && !reduceMotion.matches) {
       b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake");
     }
   });
   const btn = $("roll");
-  btn.disabled = !mine || g.rollsLeft === 0;
-  btn.replaceChildren(g.status === "over" ? "Game over" : !rolled ? "Roll" : g.rollsLeft ? "Roll again" : "No rolls left",
-    g.status === "playing" && rolled && g.rollsLeft ? el("span", { class: "left" }, `(${g.rollsLeft})`) : "");
+  btn.disabled = !mine || avail === 0;
+  const usingSaved = mode.bank && g.rollsLeft === 0 && avail > 0;
+  btn.replaceChildren(g.status === "over" ? "Game over" : !rolled ? "Roll" : avail ? (usingSaved ? "Use a saved roll" : "Roll again") : "No rolls left",
+    g.status === "playing" && rolled && avail ? el("span", { class: "left" }, `(${avail})`) : "");
 }
 
+// One-column modes show every player side by side. Modes with several
+// columns (Triple Play, Balut) show one player's card, with tabs to switch.
 function renderCard(g) {
   const n = g.players.length;
+  const cols = columnsOf(mode);
+  const multi = cols.length > 1;
   const cur = g.status === "playing" ? g.turn : -1;
   const me = g.players[0];
-  const picking = cur === 0 && hasRolled(g, mode);
-  const opts = picking ? options(me.card, g.dice, mode, g.settings) : [];
+  const picking = cur === 0 && hasRolled(g);
+  const opts = picking ? optionsFor(g, mode) : [];
   const allowed = opts.filter((o) => o.allowed);
   const bestScore = allowed.length ? Math.max(...allowed.map((o) => o.score)) : -1;
-  const tot = g.players.map((p) => totals(p, mode));
+  const tot = g.players.map((p) => totals(p, mode, g.cells));
+  const view = multi ? (viewing ?? (cur >= 0 ? cur : 0)) : null;
+
+  // The table's data columns: { player, col, label, active }.
+  const dcols = multi
+    ? cols.map((c, ci) => ({ player: view, col: ci, label: c.label || String(ci + 1), active: view === cur }))
+    : g.players.map((p, i) => ({ player: i, col: 0, label: i === 0 ? (n > 1 ? "You" : p.name) : p.name, title: p.bot ? p.name + " (bot, " + p.bot.skill + ")" : p.name, active: i === cur }));
 
   const head = el("tr", {}, el("th", { scope: "col" }, el("span", { class: "sr" }, "Box")),
-    g.players.map((p, i) => el("th", { scope: "col", class: i === cur ? "active" : "", title: p.bot ? p.name + " (bot, " + p.bot.skill + ")" : p.name }, i === 0 ? (n > 1 ? "You" : p.name) : p.name)));
+    dcols.map((d) => el("th", { scope: "col", class: d.active ? "active" : "", title: d.title }, d.label)));
 
   const boxRow = (b) => el("tr", {},
     el("th", { scope: "row", title: b.help }, b.name),
-    g.players.map((p, i) => {
-      const v = p.card[b.id];
-      const td = el("td", { class: (i === cur ? "active-col" : "") + (fresh && fresh.player === i && fresh.box === b.id ? " fresh" : "") });
+    dcols.map((d) => {
+      const id = cellId(b.id, d.col, cols.length);
+      const v = g.players[d.player].card[id];
+      const td = el("td", { class: (d.active ? "active-col" : "") + (fresh && fresh.player === d.player && fresh.box === id ? " fresh" : "") });
       if (v !== null) td.textContent = String(v);
-      else if (i === 0 && picking) {
-        const o = opts.find((x) => x.id === b.id);
+      else if (d.player === 0 && picking) {
+        const o = opts.find((x) => x.id === id);
         td.append(el("button", {
           class: "pick" + (o.score === 0 ? " zero" : "") + (o.allowed && o.score === bestScore && o.score > 0 ? " best" : ""),
           type: "button", disabled: !o.allowed,
-          "aria-label": `Score ${o.score} in ${b.name}`,
-          onclick: () => game.fill(b.id),
+          "aria-label": `Score ${o.score} in ${cellName(id)}`,
+          onclick: () => game.fill(id),
         }, String(o.score)));
       }
       return td;
     }));
 
+  const colTot = (d) => tot[d.player].columns[d.col];
   const sumRow = (label, cls, fn) => el("tr", { class: cls },
-    el("th", { scope: "row" }, label), tot.map((t, i) => el("td", { class: i === cur ? "active-col" : "" }, fn(t, i))));
+    el("th", { scope: "row" }, label), dcols.map((d) => el("td", { class: d.active ? "active-col" : "" }, fn(colTot(d), d))));
 
   const ub = mode.upperBonus;
-  const upperBoxes = mode.boxes.filter((b) => b.section === "upper");
-  const lowerBoxes = mode.boxes.filter((b) => b.section !== "upper");
+  const target = ub ? ub.threshold ?? ub.steps[0][0] : 0;
+  const boxes = boxesOf(mode, g.settings);
+  const upperBoxes = boxes.filter((b) => b.section === "upper");
+  const lowerBoxes = boxes.filter((b) => b.section !== "upper");
+  const upperDone = (d) => upperBoxes.every((b) => g.players[d.player].card[cellId(b.id, d.col, cols.length)] !== null);
+  const fa = mode.fiveAlike;
   const rows = [
     ...upperBoxes.map(boxRow),
-    sumRow("Numbers", "sum", (t) => ub ? `${t.upper}/${ub.threshold}` : String(t.upper)),
-    ub ? sumRow(`Bonus`, "sum", (t, i) => t.bonus ? `+${t.bonus}` : upperBoxes.every((b) => g.players[i].card[b.id] !== null) ? "0" : "") : null,
+    ub || lowerBoxes.length ? sumRow("Numbers", "sum", (t) => ub ? `${t.upper}/${target}` : String(t.upper)) : null,
+    ub ? sumRow("Bonus", "sum", (t, d) => t.bonus ? `+${t.bonus}` : upperDone(d) ? "0" : "") : null,
     ...lowerBoxes.map(boxRow),
-    mode.fiveAlike && mode.fiveAlike.extra && g.settings.extraBonus !== "off" ? sumRow("Extra BoneSpin", "sum", (t) => t.extra ? `+${t.extra}` : "") : null,
-    sumRow("Total", "total", (t) => String(t.total)),
+    fa && fa.extra && g.settings.extraBonus !== "off" ? sumRow("Extra BoneSpin", "sum", (t) => t.extra ? `+${t.extra}` : "") : null,
+    sumRow(multi ? "Column total" : "Total", "total", (t) => String(t.total)),
   ];
+  if (multi) {
+    if (cols.some((c) => c.mult !== 1)) rows.push(sumRow("Counts", "sum", (t) => `×${t.mult} = ${t.total * t.mult}`));
+    rows.push(el("tr", { class: "total" }, el("th", { scope: "row" }, "Score"),
+      el("td", { colspan: cols.length }, String(tot[view].total))));
+    const pts = pointsOf(g.players[view], mode, g.cells, g.settings);
+    if (pts !== null) rows.push(el("tr", { class: "sum" }, el("th", { scope: "row", title: "Match points, counted at the end. See How to play." }, "Points"),
+      el("td", { colspan: cols.length }, String(pts))));
+  }
 
   $("card").replaceChildren(
-    el("colgroup", {}, el("col", { class: "boxcol" }), g.players.map(() => el("col"))),
+    el("colgroup", {}, el("col", { class: "boxcol" }), dcols.map(() => el("col"))),
     el("thead", {}, head),
     el("tbody", {}, rows.filter(Boolean)),
   );
+
+  // Player tabs above a many-column card.
+  const tabs = $("card-tabs");
+  tabs.hidden = !multi || n === 1;
+  if (!tabs.hidden) {
+    tabs.replaceChildren(...g.players.map((p, i) => el("button", {
+      type: "button", class: "tab" + (i === view ? " on" : "") + (i === cur ? " turn" : ""),
+      "aria-pressed": i === view ? "true" : "false",
+      onclick: () => { viewing = i === cur ? null : i; renderCard(g); },
+    }, i === 0 ? "You" : p.name, el("span", { class: "tab-score" }, String(tot[i].total)))));
+  }
 }
 
 function toast(text) {

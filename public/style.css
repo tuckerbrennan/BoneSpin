@@ -211,3 +211,22 @@ button { font: inherit; color: inherit; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); white-space: nowrap;
 }
 .toast[hidden] { display: none; }
+
+/* Colors mode: pips take the face's color */
+.die.c-black { --pip: #231d33; }
+.die.c-red { --pip: #d6304f; }
+.die.c-green { --pip: #1f9a5a; }
+
+/* Six dice fit one row on a phone */
+@media (max-width: 720px) { .dice[data-count="6"] { --die: 46px; } }
+@media (max-width: 380px) { .dice[data-count="6"] { --die: 42px; } }
+
+/* Player tabs over a many-column card */
+.card-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.card-tabs .tab {
+  font: inherit; font-size: 0.9rem; color: var(--muted); background: var(--bg-2);
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; cursor: pointer;
+}
+.card-tabs .tab.on { color: var(--text); border-color: var(--yellow); }
+.card-tabs .tab.turn::before { content: "● "; color: var(--yellow); }
+.card-tabs .tab-score { margin-left: 6px; color: var(--yellow); font-variant-numeric: tabular-nums; }
