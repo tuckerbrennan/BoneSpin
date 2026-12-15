@@ -279,7 +279,8 @@ function remember(id, value) {
 
 function planId(g, mode, called) {
   const p = currentPlayer(g);
-  return [g.turn, JSON.stringify(p.card), p.extra.join(","), p.banked, g.rollsLeft,
+  // The mode and settings too: the server plays many rooms, and two modes can share a card's boxes.
+  return [mode.id, mode.dice, JSON.stringify(g.settings), g.turn, JSON.stringify(p.card), p.extra.join(","), p.banked, g.rollsLeft,
     g.rollsUsed + rollsAvailable(g, mode), called, g.power && g.power.face].join("|");
 }
 
