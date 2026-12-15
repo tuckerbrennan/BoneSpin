@@ -70,6 +70,7 @@ Sign-in needs BoneSpin's addresses on the shared app client's callback and sign-
 | `server/hub.js` | Online rooms: create, join by code, bots at a human pace, the turn clock, players who leave, saving rooms. Uses the same engine and bots as the page. |
 | `server/server.js` | WebSocket server for `hub.js`; checks sign-ins; serves `public/` locally. |
 | `public/main.js`, `index.html`, `style.css` | Start menu, dice tray, scorecard and panels. |
+| `ios/` | The iPhone and iPad app (SwiftUI) and `BoneSpinKit`, a Swift port of the rules and bots. See [ios/README.md](ios/README.md). |
 | `test/` | Rules tests (`engine`, `modes`, `step3`), online rooms (`online`) and bot games for every mode (`sim`, a few minutes). |
 
 Keys: Space or R rolls, 1 to 5 keep or release a die.

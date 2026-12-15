@@ -7,7 +7,7 @@ set -euo pipefail
 POOL=us-east-2_2UIeWljMB
 CLIENT=323b0msbllsogg9o3h0717nvvl
 REGION=us-east-2
-ADD='["https://bonespin.bapstack.com/","https://dev.bonespin.bapstack.com/","http://localhost:8788/"]'
+ADD='["https://bonespin.bapstack.com/","https://dev.bonespin.bapstack.com/","http://localhost:8788/","bonespin://auth"]'   # bonespin://auth is the iPhone app
 CUR=$(aws cognito-idp describe-user-pool-client --region "$REGION" --user-pool-id "$POOL" --client-id "$CLIENT" --query UserPoolClient --output json)
 echo "$CUR" > "/tmp/tiledrop-web-client-$(date +%s).json"   # a copy to roll back from
 # Only the fields update-user-pool-client accepts (describe also returns

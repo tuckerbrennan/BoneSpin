@@ -1,0 +1,32 @@
+# Builds the iPhone app and runs BoneSpinKit's tests on a Mac, for pull requests
+# that touch ios/ (or by hand from the Actions tab). No signing: it only checks
+# that everything compiles and the rules still match the website's.
+name: iOS app
+
+on:
+  pull_request:
+    paths: ["ios/**", "public/engine.js", "public/bot.js", "public/modes/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rules fixtures are up to date
+        run: |
+          node ios/tools/make-fixtures.mjs
+          git diff --exit-code --stat -- ios/BoneSpinKit/Tests/BoneSpinKitTests/Fixtures/ \
+            || (echo "Run node ios/tools/make-fixtures.mjs and commit the fixtures" && exit 1)
+      - name: BoneSpinKit tests
+        working-directory: ios/BoneSpinKit
+        run: swift test -c release -Xswiftc -enable-testing
+      - name: Build the app
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild build -project BoneSpin.xcodeproj -scheme BoneSpin \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO | tail -40
+          exit ${PIPESTATUS[0]}

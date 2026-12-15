@@ -1,0 +1,60 @@
+# XcodeGen spec for the BoneSpin iPhone and iPad app. Generate the Xcode project with:
+#   cd ios && xcodegen generate
+# The .xcodeproj is generated, so it isn't committed (see .gitignore).
+name: BoneSpin
+options:
+  bundleIdPrefix: com.bapstack
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+packages:
+  BoneSpinKit:
+    path: BoneSpinKit
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  BoneSpin:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - package: BoneSpinKit
+    settings:
+      base:
+        # Placeholder until the bundle ID and Apple team are decided (same pattern as TileDrop).
+        PRODUCT_BUNDLE_IDENTIFIER: com.bapstack.bonespin
+        PRODUCT_NAME: BoneSpin
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: BoneSpin
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.dice-games
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+
+schemes:
+  BoneSpin:
+    build:
+      targets:
+        BoneSpin: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: BoneSpinKit/BoneSpinKitTests
